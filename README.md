@@ -1,8 +1,8 @@
-# Acornsoft AVIATOR (1983 BBC Model B Edition) — Native macOS Port
+# Acornsoft AVIATOR (1983 BBC Model B Edition) — Native macOS Python & Rust Ports
 
-A standalone native macOS port of **Geoff Crammond's legendary 1983 flight simulation *AVIATOR*** for the BBC Micro Model B, built directly from **Mark Moxon's fully documented 6502 assembly source code** ([aviator.bbcelite.com](https://aviator.bbcelite.com/)).
+A standalone, zero-knowledge native macOS implementation of **Geoff Crammond's legendary 1983 flight simulation *AVIATOR*** for the BBC Micro Model B, built directly from **Mark Moxon's fully documented 6502 assembly source code breakdown and disassembly** ([aviator.bbcelite.com](https://aviator.bbcelite.com/)).
 
-This root folder holds the shared documentation, Pilot's Operating Handbook, keyboard/controller references, and the **[6502-to-Python Conversion & Architecture Guide](CRAMMOND_6502_TO_PYTHON_CONVERSION_GUIDE.md)** for both the **Python** implementation ([`PYTHON/`](PYTHON/)) and subsequent ports (such as Rust).
+This repository provides complete, standalone ports in both **Python** ([`PYTHON/`](PYTHON/)) and **Rust** ([`RUST/`](RUST/)) with 100% feature parity.
 
 ---
 
