@@ -1,0 +1,218 @@
+import AppKit
+import AviatorCore
+import QuartzCore
+
+/// The game view: draws the frame and passes keys and the mouse on.
+final class GameView: NSView {
+    weak var app: AppDelegate?
+
+    override var isFlipped: Bool { true }
+    override var acceptsFirstResponder: Bool { true }
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+
+    override func draw(_ dirtyRect: NSRect) {
+        guard let app, let ctx = NSGraphicsContext.current?.cgContext else { return }
+        app.screen.draw(app.session, in: ctx, size: bounds.size)
+    }
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        for t in trackingAreas { removeTrackingArea(t) }
+        addTrackingArea(NSTrackingArea(rect: bounds, options: [.mouseMoved, .activeInKeyWindow, .inVisibleRect, .mouseEnteredAndExited],
+                                       owner: self, userInfo: nil))
+    }
+
+    override func keyDown(with event: NSEvent) {
+        if event.modifierFlags.contains(.command) { super.keyDown(with: event); return }
+        app?.input.keyDown(event.keyCode, repeat: event.isARepeat)
+    }
+
+    override func keyUp(with event: NSEvent) { app?.input.keyUp(event.keyCode) }
+    override func flagsChanged(with event: NSEvent) { app?.input.flagsChanged(event.modifierFlags) }
+
+    private func point(_ e: NSEvent) -> CGPoint { convert(e.locationInWindow, from: nil) }
+    override func mouseMoved(with event: NSEvent) { app?.mouseMoved(point(event)) }
+    override func mouseDragged(with event: NSEvent) { app?.mouseMoved(point(event)) }
+    override func mouseExited(with event: NSEvent) { app?.mouseMoved(CGPoint(x: -1, y: -1)) }
+    override func mouseDown(with event: NSEvent) { app?.mouseDown(point(event)) }
+}
+
+final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
+    var window: NSWindow!
+    var view: GameView!
+    let session = Session()
+    let screen = Screen()
+    let input = Input()
+    let audio = Audio()
+    private var displayLink: CADisplayLink?
+    private var lastTime: CFTimeInterval = 0
+    private var accumulator = 0.0
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        buildMenu()
+        if let saved = UserDefaults.standard.string(forKey: "stickSensitivity"),
+           let level = StickSensitivity(rawValue: saved) { session.stickSensitivity = level }
+        let size = NSSize(width: 1024, height: 832)
+        window = NSWindow(contentRect: NSRect(origin: .zero, size: size), styleMask: [.titled, .closable, .miniaturizable, .resizable],
+                          backing: .buffered, defer: false)
+        window.title = "Aviator"
+        window.collectionBehavior = [.fullScreenPrimary]
+        window.contentMinSize = NSSize(width: 512, height: 416)
+        window.contentAspectRatio = size
+        window.backgroundColor = NSColor(srgbRed: 10 / 255, green: 11 / 255, blue: 14 / 255, alpha: 1)
+        window.colorSpace = .sRGB
+        window.delegate = self
+        window.acceptsMouseMovedEvents = true
+        window.center()
+
+        view = GameView(frame: NSRect(origin: .zero, size: size))
+        view.app = self
+        view.autoresizingMask = [.width, .height]
+        window.contentView = view
+        window.makeKeyAndOrderFront(nil)
+        window.makeFirstResponder(view)
+
+        let link = view.displayLink(target: self, selector: #selector(tick(_:)))
+        link.add(to: .main, forMode: .common)
+        displayLink = link
+        NSApp.activate(ignoringOtherApps: true)
+    }
+
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
+
+    func applicationDidResignActive(_ notification: Notification) { input.clearAll() }
+
+    private func buildMenu() {
+        let main = NSMenu()
+        let appItem = NSMenuItem()
+        main.addItem(appItem)
+        let appMenu = NSMenu()
+        appMenu.addItem(withTitle: "About Aviator", action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: "")
+        appMenu.addItem(.separator())
+        appMenu.addItem(withTitle: "Hide Aviator", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
+        appMenu.addItem(.separator())
+        appMenu.addItem(withTitle: "Quit Aviator", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        appItem.submenu = appMenu
+
+        let viewItem = NSMenuItem()
+        main.addItem(viewItem)
+        let viewMenu = NSMenu(title: "View")
+        viewMenu.addItem(withTitle: "BBC / Hi-Res Display (F12)", action: #selector(menuDisplay), keyEquivalent: "")
+        viewMenu.addItem(withTitle: "Next Phosphor Colour (O)", action: #selector(menuPhosphor), keyEquivalent: "")
+        viewMenu.addItem(withTitle: "Controller Stick Sensitivity (Shift+F7)", action: #selector(menuSensitivity), keyEquivalent: "")
+        let fs = viewMenu.addItem(withTitle: "Toggle Full Screen", action: #selector(menuFullScreen), keyEquivalent: "f")
+        fs.keyEquivalentModifierMask = [.command, .control]
+        viewItem.submenu = viewMenu
+        NSApp.mainMenu = main
+    }
+
+    @objc func menuSensitivity() { changeSensitivity() }
+
+    /// Next stick sensitivity, remembered between games.
+    func changeSensitivity() {
+        session.cycleStickSensitivity()
+        UserDefaults.standard.set(session.stickSensitivity.rawValue, forKey: "stickSensitivity")
+    }
+
+    @objc func menuDisplay() { session.functionKey(12) }
+    @objc func menuPhosphor() { session.cyclePhosphor() }
+    @objc func menuFullScreen() { window.toggleFullScreen(nil) }
+
+    // MARK: Mouse
+
+    private var strip: CGRect { Screen.layout(view.bounds.size, showStrip: session.showKeyStrip).strip }
+
+    func mouseMoved(_ p: CGPoint) {
+        let h = session.showKeyStrip ? KeyStrip.button(at: p, strip: strip) : nil
+        if h != screen.hover { screen.hover = h; view.needsDisplay = true }
+    }
+
+    func mouseDown(_ p: CGPoint) {
+        guard session.showKeyStrip, let i = KeyStrip.button(at: p, strip: strip) else { return }
+        session.functionKey(i + 1)
+    }
+
+    // MARK: Frame loop
+
+    @objc func tick(_ link: CADisplayLink) {
+        let now = link.timestamp
+        let dt = lastTime == 0 ? 0 : min(now - lastTime, 0.25)
+        lastTime = now
+        accumulator += dt
+        let period = 1.0 / session.framesPerSecond
+        var stepped = false
+        var steps = 0
+        while accumulator >= period && steps < 4 {
+            accumulator -= period
+            steps += 1
+            step(period)
+            stepped = true
+        }
+        if steps == 4 { accumulator = 0 }
+        if stepped { view.needsDisplay = true }
+    }
+
+    /// One game frame: keys, controller, the simulation, then sounds and rumble.
+    func step(_ dt: Double) {
+        audio.updateCooldowns(dt)
+        input.useController = session.useController
+        input.sensitivity = session.stickSensitivity
+
+        // App-level keys, as the Rust version handled them outside the flight controls
+        let presses = input.takePressed()
+        var restarted = false
+        for k in presses {
+            if k == Input.K.escape { session.escape() }
+            if k == Input.K.space || k == Input.K.ret || k == Input.K.enter { restarted = session.continueKey() || restarted }
+            if k == Input.K.o || (k == 111 && input.shift) { session.cyclePhosphor(); continue }
+            if k == 98 && input.shift { changeSensitivity(); continue }   // Shift+F7
+            if let f = Input.K.fKeys[k] { session.functionKey(f) }
+        }
+
+        var (controls, hotplug) = input.poll(keyPresses: presses)
+        // The Space that restarts a flight should not also fire the guns (which, parked on
+        // the runway, would start The Theme).
+        if restarted { controls.fireGuns = false }
+        if let hotplug { session.controllerChanged(hotplug) }
+        session.step(controls, dt: dt)
+
+        for e in session.drainEvents() {
+            switch e {
+            case .gunfire: audio.play("gunfire")
+            case .crash: audio.play("crash")
+            case .stall: audio.stall()
+            case .gForce: audio.gForce()
+            case .touchdown: audio.play("touchdown")
+            case .scoreChime: audio.play("score")
+            case .engine(let band): audio.setEngine(band: band)
+            case .engineStop: audio.stopEngine()
+            case .hiresChanged(let on): audio.setHires(on)
+            case .rumble(let lo, let hi, let ms): input.rumble(low: lo, high: hi, ms: ms)
+            }
+        }
+        // The engine is silent while paused and away from the cockpit
+        if session.paused || session.screen != .flight { audio.silence() }
+    }
+}
+
+// MARK: - Entry
+
+let args = CommandLine.arguments
+if args.contains("--trace") {
+    FileHandle.standardOutput.write(Trace.run().data(using: .utf8)!)
+    exit(0)
+}
+if let i = args.firstIndex(of: "--icon"), i + 1 < args.count {
+    IconRenderer.write(to: args[i + 1])
+    exit(0)
+}
+if let i = args.firstIndex(of: "--snapshot"), i + 1 < args.count {
+    Snapshot.run(outputDirectory: args[i + 1])
+    exit(0)
+}
+
+let app = NSApplication.shared
+app.setActivationPolicy(.regular)
+let delegate = AppDelegate()
+app.delegate = delegate
+app.run()

@@ -16,3 +16,7 @@ build/
 target/
 **/*.rs.bk
 Cargo.lock.orig
+.build/
+.swiftpm/
+/Aviator.app/
+assets/AppIcon.icns

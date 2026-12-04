@@ -1,0 +1,488 @@
+// The authentic BBC Micro Mode 5 display (160x256): the 3D wireframe canopy view and the
+// DASHBD.bin cockpit with its dials, plus the line clipping and 3D projection shared with
+// the Hi-Res view. A line-for-line port of the BBC half of RUST/src/renderer.rs.
+
+import Foundation
+
+/// A colour as 0xRRGGBB.
+public typealias RGB = UInt32
+
+public enum Palette {
+    public static let black: RGB = 0x000000
+    public static let white: RGB = 0xF5F5F5
+    public static let amber: RGB = 0xFFB000
+    public static let green: RGB = 0x20E828
+    public static let red: RGB = 0xEB2D28
+    public static let blue: RGB = 0x2850F8
+    public static let cyan: RGB = 0x28EBEB
+    public static let yellow: RGB = 0xFCF220
+    public static let dimWhite: RGB = 0xA5AAB4
+    public static let darkGray: RGB = 0x232630
+    public static let panelBg: RGB = 0x0E1016
+    public static let horizon: RGB = 0xD7D7E1
+
+    public static func r(_ c: RGB) -> Int { Int((c >> 16) & 0xFF) }
+    public static func g(_ c: RGB) -> Int { Int((c >> 8) & 0xFF) }
+    public static func b(_ c: RGB) -> Int { Int(c & 0xFF) }
+}
+
+public enum Phosphor: String, CaseIterable {
+    case classic = "CLASSIC", green = "GREEN", amber = "AMBER"
+
+    public var next: Phosphor {
+        let all = Phosphor.allCases
+        return all[(all.firstIndex(of: self)! + 1) % all.count]
+    }
+
+    /// The colour as the chosen monitor shows it.
+    public func tint(_ c: RGB) -> RGB {
+        switch self {
+        case .classic:
+            return c
+        case .green, .amber:
+            let lum = (0.299 * Double(Palette.r(c)) + 0.587 * Double(Palette.g(c)) + 0.114 * Double(Palette.b(c))) / 255.0
+            func byte(_ v: Double) -> UInt32 { UInt32(min(max(trunc64(v), 0), 255)) }
+            if self == .green { return (byte(lum * 45) << 16) | (byte(lum * 255) << 8) | byte(lum * 70) }
+            return (byte(lum * 255) << 16) | (byte(lum * 185) << 8) | byte(lum * 45)
+        }
+    }
+}
+
+public struct PixelBuffer {
+    public let width: Int
+    public let height: Int
+    public var pixels: [RGB]
+
+    public init(width: Int, height: Int) {
+        self.width = width
+        self.height = height
+        pixels = [RGB](repeating: Palette.black, count: width * height)
+    }
+
+    @inline(__always)
+    public mutating func set(_ x: Int, _ y: Int, _ c: RGB) {
+        if x < 0 || x >= width || y < 0 || y >= height { return }
+        pixels[y * width + x] = c
+    }
+
+    @inline(__always)
+    public func get(_ x: Int, _ y: Int) -> RGB {
+        if x < 0 || x >= width || y < 0 || y >= height { return Palette.black }
+        return pixels[y * width + x]
+    }
+
+    public mutating func fillRect(_ x0: Int, _ y0: Int, _ w: Int, _ h: Int, _ c: RGB) {
+        let xs = max(x0, 0), ys = max(y0, 0)
+        let xe = min(x0 + w, width), ye = min(y0 + h, height)
+        if xs >= xe || ys >= ye { return }
+        for y in ys..<ye {
+            let row = y * width
+            for x in xs..<xe { pixels[row + x] = c }
+        }
+    }
+
+    public mutating func drawLine(_ x0In: Int, _ y0In: Int, _ x1: Int, _ y1: Int, _ c: RGB) {
+        var x0 = x0In, y0 = y0In
+        let dx = abs(x1 - x0), dy = -abs(y1 - y0)
+        let sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1
+        var err = dx + dy
+        while true {
+            set(x0, y0, c)
+            if x0 == x1 && y0 == y1 { break }
+            let e2 = 2 * err
+            if e2 >= dy { err += dy; x0 += sx }
+            if e2 <= dx { err += dx; y0 += sy }
+        }
+    }
+
+    public mutating func drawText(_ text: String, _ xIn: Int, _ y: Int, _ c: RGB, centerX: Bool) {
+        let pitch = 7
+        var x = xIn
+        if centerX { x -= (text.count * pitch) / 2 }
+        var cx = x
+        for ch in text {
+            if ch != " " {
+                for (ry, row) in BBCFont.glyph(ch).enumerated() where row != 0 {
+                    let shifted = Int(row) << 1
+                    for rx in 0..<8 where (shifted & (0x80 >> rx)) != 0 {
+                        set(cx + rx, y + ry, c)
+                    }
+                }
+            }
+            cx += pitch
+        }
+    }
+}
+
+/// Cohen-Sutherland clipping and the wireframe projection, shared by both views.
+public enum Projection {
+    private static let left = 1, right = 2, bottom = 4, top = 8
+
+    private static func outcode(_ x: Double, _ y: Double, _ xmin: Double, _ ymin: Double, _ xmax: Double, _ ymax: Double) -> Int {
+        var code = 0
+        if x < xmin { code |= left } else if x > xmax { code |= right }
+        if y < ymin { code |= top } else if y > ymax { code |= bottom }
+        return code
+    }
+
+    public static func clipLine(_ x0In: Double, _ y0In: Double, _ x1In: Double, _ y1In: Double,
+                                _ xmin: Double, _ ymin: Double, _ xmax: Double, _ ymax: Double) -> (Double, Double, Double, Double)? {
+        var x0 = x0In, y0 = y0In, x1 = x1In, y1 = y1In
+        var c0 = outcode(x0, y0, xmin, ymin, xmax, ymax)
+        var c1 = outcode(x1, y1, xmin, ymin, xmax, ymax)
+        while true {
+            if (c0 | c1) == 0 { return (x0, y0, x1, y1) }
+            if (c0 & c1) != 0 { return nil }
+            let out = c0 != 0 ? c0 : c1
+            let x: Double, y: Double
+            if (out & top) != 0 {
+                x = x0 + (x1 - x0) * (ymin - y0) / (y1 - y0); y = ymin
+            } else if (out & bottom) != 0 {
+                x = x0 + (x1 - x0) * (ymax - y0) / (y1 - y0); y = ymax
+            } else if (out & right) != 0 {
+                y = y0 + (y1 - y0) * (xmax - x0) / (x1 - x0); x = xmax
+            } else {
+                y = y0 + (y1 - y0) * (xmin - x0) / (x1 - x0); x = xmin
+            }
+            if out == c0 {
+                x0 = x; y0 = y; c0 = outcode(x0, y0, xmin, ymin, xmax, ymax)
+            } else {
+                x1 = x; y1 = y; c1 = outcode(x1, y1, xmin, ymin, xmax, ymax)
+            }
+        }
+    }
+
+    private static func resolveObject(_ pointId: Int) -> Int {
+        var curr = WorldData.objectPoints[pointId]
+        var visited = Set<Int>()
+        while curr >= 40 && !visited.contains(curr) {
+            visited.insert(curr)
+            let next = curr - 40
+            if next < WorldData.objectPoints.count { curr = WorldData.objectPoints[next] } else { break }
+        }
+        return curr < 40 ? curr : 0
+    }
+
+    /// Every world point, in the plane's frame, turned for the chosen view direction.
+    public static func transformedPoints(_ f: FlightModel) -> [(Double, Double, Double)?] {
+        let viewOffsets = [0, 49152, 16384, 32768]
+        let yawOffset = viewOffsets[f.viewDirection]
+        let ox1 = WorldData.objectX(1), oy1 = WorldData.objectY(1), oz1 = WorldData.objectZ(1)
+
+        let n = WorldData.points.count
+        var world = [(Int, Int, Int)?](repeating: nil, count: n)
+        world[1] = (ox1, oy1, oz1)
+        world[2] = (ox1, oy1, oz1 + 6144)
+        world[3] = (ox1 + 256, oy1, oz1 + 6144)
+        world[4] = (ox1 + 256, oy1, oz1)
+        world[5] = (ox1 + 128, oy1, oz1)
+        for i in 0..<14 { world[6 + i] = (ox1 + 128, oy1, oz1 + (i + 1) * 384) }
+
+        for pid in 0..<n where world[pid] == nil {
+            let obj = resolveObject(pid)
+            if obj < 40 {
+                let ox: Int, oy: Int, oz: Int
+                if (6...9).contains(obj) {
+                    ox = WorldData.xGroupObjectHi[(obj - 6) * 8] << 8
+                    oy = 0
+                    oz = WorldData.zGroupObjectHi[(obj - 6) * 8] << 8
+                } else {
+                    ox = WorldData.objectX(obj); oy = WorldData.objectY(obj); oz = WorldData.objectZ(obj)
+                }
+                let (px, py, pz, s) = WorldData.points[pid]
+                world[pid] = (ox + (px << s), oy + (py << s), oz + (pz << s))
+            }
+        }
+
+        var body = [(Double, Double, Double)?](repeating: nil, count: n)
+        let ang = Double(yawOffset) * 2.0 * Double.pi / 65536.0
+        let cosA = cos(ang), sinA = sin(ang)
+        for pid in 0..<n {
+            guard let (wx, wy, wz) = world[pid] else { continue }
+            let (bx, by, bz) = f.matrices.worldToBody(Double(wx - f.xPlane), Double(wy - f.yPlane), Double(wz - f.zPlane))
+            var fbx = Double(bx)
+            let fby = Double(by)
+            var fbz = Double(bz)
+            if yawOffset != 0 {
+                let nx = fbx * cosA + fbz * sinA
+                let nz = -fbx * sinA + fbz * cosA
+                fbx = nx; fbz = nz
+            }
+            body[pid] = (fbx, fby, fbz)
+        }
+        return body
+    }
+
+    /// The wireframe lines in screen space, clipped to the view, for a camera at (cx, cy)
+    /// with the given field of view scales.
+    public static func wireframe(_ f: FlightModel, cx: Double, cy: Double, fovX: Double, fovY: Double,
+                                 xmax: Double, ymax: Double) -> [(Double, Double, Double, Double)] {
+        let body = transformedPoints(f)
+        let zNear = 15.0
+        var out: [(Double, Double, Double, Double)] = []
+        for (lineId, (ps, pe)) in WorldData.lines.enumerated() where lineId != 0 {
+            guard var b0 = body[ps], var b1 = body[pe] else { continue }
+            if b0.2 <= zNear && b1.2 <= zNear { continue }
+            if b0.2 < zNear {
+                let t = (zNear - b0.2) / (b1.2 - b0.2)
+                b0.0 += t * (b1.0 - b0.0); b0.1 += t * (b1.1 - b0.1); b0.2 = zNear
+            } else if b1.2 < zNear {
+                let t = (zNear - b1.2) / (b0.2 - b1.2)
+                b1.0 += t * (b0.0 - b1.0); b1.1 += t * (b0.1 - b1.1); b1.2 = zNear
+            }
+            let sx0 = cx + fovX * (b0.0 / b0.2), sy0 = cy - fovY * (b0.1 / b0.2)
+            let sx1 = cx + fovX * (b1.0 / b1.2), sy1 = cy - fovY * (b1.1 / b1.2)
+            if let c = clipLine(sx0, sy0, sx1, sy1, 0, 0, xmax, ymax) { out.append(c) }
+        }
+        return out
+    }
+
+    /// The signed pitch angle (-32768..32768) and roll in radians, as both views use them.
+    public static func pitchAndRoll(_ f: FlightModel) -> (pitch: Int, pitchRad: Double, roll: Double) {
+        let roll = Double(f.zPlaneAngle) * 2.0 * Double.pi / 65536.0
+        var pitch = f.xPlaneAngle
+        if pitch > 32768 { pitch -= 65536 }
+        return (pitch, Double(pitch) * 2.0 * Double.pi / 65536.0, roll)
+    }
+
+    /// Indicated airspeed in mph, as the dials show it.
+    public static func airspeed(_ f: FlightModel) -> Double { max(Double(f.zVelocityP) * 125.0 / 3072.0, 0) }
+}
+
+public final class BBCRenderer {
+    public static let width = 160, height = 256
+    public static let canopyH = 160, dashH = 96
+
+    static let posCompass = (54, 232)
+    static let posAirspeed = (21, 183)
+    static let posAltimeter = (22, 228)
+    static let posVSI = (106, 184)
+    static let posTurnSlip = (106, 230)
+    static let posHorizon = (54, 185)
+    static let posJoystick = (80, 216)
+    static let posRadar = (140, 200)
+    static let posLampTheme = (4, 242)
+    static let posLampGear = (128, 242)
+    static let posLampFlaps = (138, 242)
+    static let posLampBrakes = (148, 242)
+
+    public var fb = PixelBuffer(width: BBCRenderer.width, height: BBCRenderer.height)
+    public private(set) var dashPixels = [RGB](repeating: Palette.black, count: BBCRenderer.width * BBCRenderer.dashH)
+    public var showGunsights = true
+
+    public init() { decodeDashboard() }
+
+    private func decodeDashboard() {
+        let palette = [Palette.black, Palette.red, Palette.yellow, Palette.white]
+        let rom = DashboardROM.bytes
+        var idx = 0
+        for charRow in 0..<12 {
+            for charCol in 0..<40 {
+                for line in 0..<8 {
+                    if idx >= rom.count { break }
+                    let b = Int(rom[idx]); idx += 1
+                    let p0 = ((b >> 7) & 1) | (((b >> 3) & 1) << 1)
+                    let p1 = ((b >> 6) & 1) | (((b >> 2) & 1) << 1)
+                    let p2 = ((b >> 5) & 1) | (((b >> 1) & 1) << 1)
+                    let p3 = ((b >> 4) & 1) | ((b & 1) << 1)
+                    let row = (charRow * 8 + line) * BBCRenderer.width + charCol * 4
+                    dashPixels[row] = palette[p0]
+                    dashPixels[row + 1] = palette[p1]
+                    dashPixels[row + 2] = palette[p2]
+                    dashPixels[row + 3] = palette[p3]
+                }
+            }
+        }
+    }
+
+    private func needle(_ c: (Int, Int), _ angle: Double, _ length: Int, _ col: RGB) {
+        let nx = c.0 + round64(Double(length) * cos(angle))
+        let ny = c.1 - round64(Double(length) * sin(angle))
+        fb.drawLine(c.0, c.1, nx, ny, col)
+    }
+
+    private func clippedLine(_ x0: Double, _ y0: Double, _ x1: Double, _ y1: Double,
+                             _ xmin: Double, _ ymin: Double, _ xmax: Double, _ ymax: Double, _ col: RGB) {
+        if let (a, b, c, d) = Projection.clipLine(x0, y0, x1, y1, xmin, ymin, xmax, ymax) {
+            fb.drawLine(round64(a), round64(b), round64(c), round64(d), col)
+        }
+    }
+
+    private static func rad(_ deg: Double) -> Double { deg * Double.pi / 180.0 }
+
+    public func render(_ f: FlightModel) {
+        let W = BBCRenderer.width
+        fb.fillRect(0, 0, W, BBCRenderer.canopyH, Palette.black)
+
+        // Horizon line
+        let (pitch, pitchRad, roll) = Projection.pitchAndRoll(f)
+        let horizonY = 96.0 + 512.0 * tan(pitchRad)
+        let dx = 100.0 * cos(roll), dy = 100.0 * sin(roll)
+        clippedLine(80 - dx, horizonY + dy, 80 + dx, horizonY - dy, 0, 0, 159, 159, Palette.horizon)
+
+        // The wireframe world
+        for (a, b, c, d) in Projection.wireframe(f, cx: 80, cy: 96, fovX: 256, fovY: 512, xmax: 159, ymax: 159) {
+            fb.drawLine(round64(a), round64(b), round64(c), round64(d), Palette.white)
+        }
+
+        // Bullets
+        for b in f.bullets {
+            let (bx, by, bz) = f.matrices.worldToBody(Double(b.x - f.xPlane), Double(b.y - f.yPlane), Double(b.z - f.zPlane))
+            if bz > 10 {
+                let sx = 80.0 + 256.0 * (Double(bx) / Double(bz))
+                let sy = 96.0 - 512.0 * (Double(by) / Double(bz))
+                if sx >= 0 && sx < 160 && sy >= 0 && sy < 160 { fb.set(trunc64(sx), trunc64(sy), Palette.amber) }
+            }
+        }
+
+        // Aliens
+        if f.themeActive {
+            for a in f.aliens where a.isAlive {
+                let (ax, ay, az) = f.matrices.worldToBody(Double(a.x - f.xPlane), Double(a.y - f.yPlane), Double(a.z - f.zPlane))
+                if az > 20 {
+                    let asx = 80.0 + 256.0 * (Double(ax) / Double(az))
+                    let asy = 96.0 - 512.0 * (Double(ay) / Double(az))
+                    if asx >= -50 && asx < 210 && asy >= -50 && asy < 210 {
+                        let size = Double(max(Int32(truncatingIfNeeded: 160 * a.scale * 16) / Int32(truncatingIfNeeded: az), 2))
+                        let pts = [(asx, asy - size), (asx + size, asy), (asx, asy + size), (asx - size, asy)]
+                        for i in 0..<4 {
+                            let p1 = pts[i], p2 = pts[(i + 1) % 4]
+                            clippedLine(p1.0, p1.1, p2.0, p2.1, 0, 0, 159, 159, Palette.green)
+                        }
+                    }
+                }
+            }
+        }
+
+        // Canopy rivets and frame
+        for (rx, ry) in [(2, 2), (157, 2), (2, 157), (157, 157), (40, 0), (120, 0), (0, 40), (159, 40), (0, 120), (159, 120)] {
+            fb.set(rx, ry, Palette.white)
+        }
+        fb.drawLine(0, 159, 159, 159, Palette.white)
+
+        // Reflector gunsight
+        if showGunsights && f.viewDirection == 0 {
+            let cx = 80, cy = 56
+            fb.set(cx, cy, Palette.amber)
+            for (ddx, ddy) in [(-1, 0), (1, 0), (0, -1), (0, 1)] { fb.set(cx + ddx, cy + ddy, Palette.amber) }
+            for deg in stride(from: 0, to: 360, by: 45) {
+                let r = BBCRenderer.rad(Double(deg))
+                fb.set(cx + round64(14 * cos(r)), cy + round64(14 * sin(r)), Palette.amber)
+            }
+        }
+
+        // Alerts
+        if f.stalling { fb.drawText("STALL", 80, 20, Palette.red, centerX: true) }
+        if f.gForceHigh { fb.drawText("G", 80, 32, Palette.amber, centerX: true) }
+        if !f.scoreBanner.isEmpty { fb.drawText(f.scoreBanner, 80, 6, Palette.white, centerX: true) }
+
+        // The dashboard bitmap
+        let start = BBCRenderer.canopyH * W
+        fb.pixels.replaceSubrange(start..<(start + dashPixels.count), with: dashPixels)
+
+        // Compass
+        needle(BBCRenderer.posCompass, Double(f.yPlaneAngle) * 2.0 * Double.pi / 65536.0, 7, Palette.white)
+
+        // Airspeed
+        let spdFrac = min(Projection.airspeed(f) / 400.0, 1.0)
+        needle(BBCRenderer.posAirspeed, BBCRenderer.rad(225.0 - spdFrac * 270.0), 8, Palette.white)
+
+        // Altimeter
+        let altFeet = max(f.yPlane / 4, 0)
+        let hundreds = BBCRenderer.rad(Double(altFeet % 1000) * 360.0 / 1000.0 - 90.0)
+        let thousands = BBCRenderer.rad(Double(altFeet % 10000) * 360.0 / 10000.0 - 90.0)
+        needle(BBCRenderer.posAltimeter, thousands, 5, Palette.white)
+        needle(BBCRenderer.posAltimeter, hundreds, 8, Palette.white)
+
+        // VSI
+        let vsi = min(max(f.yVelocity * 4, -2000), 2000)
+        needle(BBCRenderer.posVSI, BBCRenderer.rad(-90.0 + (Double(vsi) / 2000.0) * 80.0), 8, Palette.white)
+
+        // Turn and slip
+        let turnDef = min(max(f.yTurn >> 5, -8), 8)
+        let slipDef = min(max(f.xTurn >> 6, -8), 8)
+        let (tcx, tcy) = BBCRenderer.posTurnSlip
+        fb.drawLine(tcx, tcy, tcx + turnDef, tcy - 8, Palette.white)
+        fb.drawLine(tcx + slipDef - 1, tcy + 6, tcx + slipDef + 1, tcy + 6, Palette.white)
+
+        // Artificial horizon
+        let (acx, acy) = BBCRenderer.posHorizon
+        let offY = Double(pitch) / 128.0
+        let hLen = 8.0
+        clippedLine(Double(acx) - hLen * cos(roll), Double(acy) + offY + hLen * sin(roll),
+                    Double(acx) + hLen * cos(roll), Double(acy) + offY - hLen * sin(roll),
+                    Double(acx) - 11, Double(acy) - 11, Double(acx) + 11, Double(acy) + 11, Palette.white)
+
+        // Joystick crosshair and rudder bar
+        let (jcx, jcy) = BBCRenderer.posJoystick
+        let stickX = jcx + (f.aileronPos >> 4)
+        let stickY = jcy + (f.elevatorPos >> 4)
+        fb.drawLine(jcx - 5, stickY, jcx + 5, stickY, Palette.white)
+        fb.drawLine(stickX, jcy - 8, stickX, jcy + 8, Palette.white)
+        let rudX = jcx + min(max(f.rudderPos >> 4, -8), 8)
+        fb.drawLine(rudX, 230, rudX, 234, Palette.white)
+
+        // Fuel column
+        if f.fuel > 0 {
+            let top = 231 - min(max(f.fuel, 0), 65)
+            let col = f.fuel > 15 ? Palette.yellow : Palette.red
+            fb.drawLine(2, 231, 2, top, col)
+            fb.drawLine(3, 231, 3, top, col)
+        }
+
+        // Throttle
+        let throtFrac = min(max(Double(f.throttle) / 1280.0, 0), 1)
+        let throtX = 124 + round64(throtFrac * 30.0)
+        fb.drawLine(throtX, 166, throtX, 172, Palette.white)
+
+        // Lamps
+        if f.themeActive { fb.set(BBCRenderer.posLampTheme.0, BBCRenderer.posLampTheme.1, Palette.red) }
+        if f.ucStatus == 1 { fb.set(BBCRenderer.posLampGear.0, BBCRenderer.posLampGear.1, Palette.green) }
+        if f.flapsStatus == 1 { fb.set(BBCRenderer.posLampFlaps.0, BBCRenderer.posLampFlaps.1, Palette.amber) }
+        if f.brakesStatus == 1 { fb.set(BBCRenderer.posLampBrakes.0, BBCRenderer.posLampBrakes.1, Palette.amber) }
+
+        // Radar
+        let (rcx, rcy) = BBCRenderer.posRadar
+        fb.set(rcx, rcy, Palette.white)
+        let scale = 14.0 / 65536.0
+        let rdx = round64(Double(WorldData.objectX(1) - f.xPlane) * scale)
+        let rdy = round64(Double(WorldData.objectZ(1) - f.zPlane) * scale)
+        if rdx * rdx + rdy * rdy <= 196 { fb.set(rcx + rdx, rcy - rdy, Palette.white) }
+        if f.themeActive {
+            for a in f.aliens where a.isAlive {
+                let adx = round64(Double(a.x - f.xPlane) * scale)
+                let ady = round64(Double(a.z - f.zPlane) * scale)
+                if adx * adx + ady * ady <= 196 { fb.set(rcx + adx, rcy - ady, Palette.red) }
+            }
+        }
+    }
+
+    /// Scales the 160x256 screen up to 1024x768 with CRT scanlines and the phosphor tint, as
+    /// 32-bit pixels in 0xAARRGGBB order (little-endian BGRA in memory).
+    public func present(scanlines: Bool, phosphor: Phosphor) -> [UInt32] {
+        let w = 1024, h = 768
+        var out = [UInt32](repeating: 0xFF00_0000, count: w * h)
+        let scan: UInt32 = 0xFF0C_0C0C
+        var tintCache: [RGB: UInt32] = [:]
+        for hy in 0..<h {
+            let ly = (hy * BBCRenderer.height) / h
+            let off = hy * w
+            if scanlines && hy % 3 == 0 {
+                for hx in 0..<w { out[off + hx] = scan }
+                continue
+            }
+            for hx in 0..<w {
+                let lx = (hx * BBCRenderer.width) / w
+                let raw = fb.get(lx, ly)
+                if let t = tintCache[raw] {
+                    out[off + hx] = t
+                } else {
+                    let t = 0xFF00_0000 | phosphor.tint(raw)
+                    tintCache[raw] = t
+                    out[off + hx] = t
+                }
+            }
+        }
+        return out
+    }
+}
