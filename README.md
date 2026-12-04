@@ -96,11 +96,11 @@ v2.0 fixes the worst of v1.0, but Aviator still needs more work:
 ## Building & Testing
 
 ```zsh
-swift test
+./run_tests.sh
 ./bundle_app.sh
-open "Aviator.app"
+open ~/Developer/Builds/Aviator/Aviator.app
 ```
 
-`./package_release.sh 2.0` builds the release `.dmg` and `.zip` in `dist/`. `AviatorApp --snapshot <dir>` renders the gallery screenshots above, and `AviatorApp --trace` prints the scripted flight used to check the Swift version against Rust.
+Everything is built outside the repository, in `~/Developer/Builds/Aviator/` (set `AVIATOR_BUILD_DIR` to change it), so nothing is built inside iCloud Drive. `./package_release.sh 2.0` builds the release `.dmg` and `.zip` in `dist/` there. `AviatorApp --snapshot <dir>` renders the gallery screenshots above, and `AviatorApp --trace` prints the scripted flight used to check the Swift version against Rust.
 
 The v1.0 Python and Rust source is kept at the [`v1.0`](../../tree/v1.0) tag.
