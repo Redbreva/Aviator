@@ -1,22 +1,11 @@
 # macOS
 .DS_Store
-*.DS_Store
 
-# Python
-__pycache__/
-*.py[cod]
-*$py.class
-.venv/
-venv/
-*.egg-info/
-dist/
-build/
-
-# Rust
-target/
-**/*.rs.bk
-Cargo.lock.orig
+# Swift
 .build/
 .swiftpm/
+
+# Built app, release packages and the generated icon set
 /Aviator.app/
+dist/
 assets/AppIcon.icns
