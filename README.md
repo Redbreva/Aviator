@@ -29,8 +29,6 @@ The game logic is a reconstruction based on Mark Moxon's fully documented disass
 
 Both are on the [Releases](../../releases) page. The app is ad hoc signed, not notarised: the first time, right-click **Aviator.app** and choose **Open** (or allow it in **System Settings › Privacy & Security**).
 
-A full illustrated guide, `Aviator_UserGuide.pdf`, is packed beside the app in the release downloads (from the next release on).
-
 ## What's New in v2.0
 
 - **Native Swift App**: one 868 KB app with no Python or Rust runtime; starts instantly, keeps its shape as the window is resized (`Cmd+Ctrl+F` for full screen), and remembers your best score in `~/Library/Application Support/Aviator/`.
@@ -93,6 +91,12 @@ v2.0 fixes the worst of v1.0, but Aviator still needs more work:
 - The stick sensitivity and Hi-Res engine sound are first attempts and still need tuning.
 - The v1.0 Python and Rust downloads still have the fast-Theme bug.
 
+## User Guide
+
+The illustrated user guide, `Aviator_UserGuide.pdf`, is packed beside the app in the release downloads (from the next release on).
+
+It is built from `docs/guide/Aviator_UserGuide.md` by `python3 docs/guide/build_guide.py` (it needs `wordcraft-cli`, and Swift to check the page layout). Edit the Markdown, not the PDF: the PDF is not kept in the repository, and `./package_release.sh` rebuilds it.
+
 ## Building & Testing
 
 ```zsh
@@ -104,3 +108,14 @@ open ~/Developer/Builds/Aviator/Aviator.app
 Everything is built outside the repository, in `~/Developer/Builds/Aviator/` (set `AVIATOR_BUILD_DIR` to change it), so nothing is built inside iCloud Drive. `./package_release.sh 2.0` builds the release `.dmg` and `.zip` in `dist/` there. `AviatorApp --snapshot <dir>` renders the gallery screenshots above, and `AviatorApp --trace` prints the scripted flight used to check the Swift version against Rust.
 
 The v1.0 Python and Rust source is kept at the [`v1.0`](../../tree/v1.0) tag.
+
+## Project Structure
+
+| Path | What |
+|---|---|
+| `Sources/AviatorCore/` | The game: flight model (`FlightModel.swift`), world (`WorldData.swift`), BBC screen, dashboard and font (`BBCRenderer.swift`, `DashboardROM.swift`, `BBCFont.swift`), sound (`SoundSynth.swift`), the session (`Session.swift`) and the scripted trace (`Trace.swift`) |
+| `Sources/AviatorApp/` | The Mac app: window, Hi-Res view, input, audio and `--snapshot` |
+| `Tests/AviatorCoreTests/` | The tests |
+| `assets/` | The app icon |
+| `docs/` | The gallery pictures, and `guide/` (the user guide's source) |
+| `bundle_app.sh`, `run_tests.sh`, `package_release.sh` | Build the app, run the tests, make the release downloads |
