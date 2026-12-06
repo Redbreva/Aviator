@@ -29,7 +29,7 @@ The game logic is a reconstruction based on Mark Moxon's fully documented disass
 
 Both are on the [Releases](../../releases) page. The app is ad hoc signed, not notarised: the first time, right-click **Aviator.app** and choose **Open** (or allow it in **System Settings › Privacy & Security**).
 
-A full illustrated guide is in [`Aviator_UserGuide.docx`](Aviator_UserGuide.docx).
+A full illustrated guide, `Aviator_UserGuide.pdf`, is packed beside the app in the release downloads (from the next release on).
 
 ## What's New in v2.0
 
