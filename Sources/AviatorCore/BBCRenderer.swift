@@ -112,6 +112,43 @@ public struct PixelBuffer {
             cx += pitch
         }
     }
+
+    public static func wrapLines(_ text: String, maxChars: Int = 21) -> [String] {
+        guard maxChars > 0 else { return [text] }
+        let words = text.split(whereSeparator: { $0.isWhitespace }).map(String.init)
+        guard !words.isEmpty else { return [] }
+        var lines: [String] = []
+        var cur = ""
+        for w in words {
+            if w.count > maxChars {
+                if !cur.isEmpty { lines.append(cur); cur = "" }
+                var rest = w[...]
+                while !rest.isEmpty {
+                    let take = String(rest.prefix(maxChars))
+                    rest = rest.dropFirst(maxChars)
+                    if rest.isEmpty { cur = take } else { lines.append(take) }
+                }
+                continue
+            }
+            if cur.isEmpty {
+                cur = w
+            } else if cur.count + 1 + w.count <= maxChars {
+                cur += " " + w
+            } else {
+                lines.append(cur)
+                cur = w
+            }
+        }
+        if !cur.isEmpty { lines.append(cur) }
+        return lines
+    }
+
+    public mutating func drawTextWrapped(_ text: String, centerX: Int, topY: Int, maxChars: Int = 21, lineHeight: Int = 10, color: RGB) {
+        let lines = Self.wrapLines(text, maxChars: maxChars)
+        for (i, line) in lines.enumerated() {
+            drawText(line, centerX, topY + i * lineHeight, color, centerX: true)
+        }
+    }
 }
 
 /// Cohen-Sutherland clipping and the wireframe projection, shared by both views.
@@ -163,12 +200,10 @@ public enum Projection {
         return curr < 40 ? curr : 0
     }
 
-    /// Every world point, in the plane's frame, turned for the chosen view direction.
-    public static func transformedPoints(_ f: FlightModel) -> [(Double, Double, Double)?] {
-        let viewOffsets = [0, 49152, 16384, 32768]
-        let yawOffset = viewOffsets[f.viewDirection]
+    /// Decodes all 216 world-space points. When `legacy == false`, resolves parent-relative
+    /// point hierarchies (`objectPoints[pid] >= 40`) accurately and omits unplaced template meshes (`12...15`, `30...33`).
+    public static func worldPoints(legacy: Bool = false) -> [(Int, Int, Int)?] {
         let ox1 = WorldData.objectX(1), oy1 = WorldData.objectY(1), oz1 = WorldData.objectZ(1)
-
         let n = WorldData.points.count
         var world = [(Int, Int, Int)?](repeating: nil, count: n)
         world[1] = (ox1, oy1, oz1)
@@ -178,21 +213,77 @@ public enum Projection {
         world[5] = (ox1 + 128, oy1, oz1)
         for i in 0..<14 { world[6 + i] = (ox1 + 128, oy1, oz1 + (i + 1) * 384) }
 
-        for pid in 0..<n where world[pid] == nil {
-            let obj = resolveObject(pid)
-            if obj < 40 {
-                let ox: Int, oy: Int, oz: Int
-                if (6...9).contains(obj) {
-                    ox = WorldData.xGroupObjectHi[(obj - 6) * 8] << 8
-                    oy = 0
-                    oz = WorldData.zGroupObjectHi[(obj - 6) * 8] << 8
-                } else {
-                    ox = WorldData.objectX(obj); oy = WorldData.objectY(obj); oz = WorldData.objectZ(obj)
+        if legacy {
+            for pid in 0..<n where world[pid] == nil {
+                let obj = resolveObject(pid)
+                if obj < 40 {
+                    let ox: Int, oy: Int, oz: Int
+                    if (6...9).contains(obj) {
+                        ox = WorldData.xGroupObjectHi[(obj - 6) * 8] << 8
+                        oy = 0
+                        oz = WorldData.zGroupObjectHi[(obj - 6) * 8] << 8
+                    } else {
+                        ox = WorldData.objectX(obj); oy = WorldData.objectY(obj); oz = WorldData.objectZ(obj)
+                    }
+                    let (px, py, pz, s) = WorldData.points[pid]
+                    world[pid] = (ox + (px << s), oy + (py << s), oz + (pz << s))
                 }
-                let (px, py, pz, s) = WorldData.points[pid]
-                world[pid] = (ox + (px << s), oy + (py << s), oz + (pz << s))
             }
+            return world
         }
+
+        var done = [Bool](repeating: false, count: n)
+        for i in 1...19 { done[i] = true }
+
+        func resolve(_ pid: Int, _ visiting: inout Set<Int>) -> (Int, Int, Int)? {
+            if pid < 0 || pid >= n { return nil }
+            if done[pid] { return world[pid] }
+            if visiting.contains(pid) { return nil }
+            visiting.insert(pid)
+            defer { visiting.remove(pid) }
+
+            let ref = WorldData.objectPoints[pid]
+            let (px, py, pz, s) = WorldData.points[pid]
+            let dx = px << s, dy = py << s, dz = pz << s
+            let result: (Int, Int, Int)?
+            if ref < 40 {
+                if (12...15).contains(ref) || (30...33).contains(ref) {
+                    result = nil
+                } else {
+                    let ox: Int, oy: Int, oz: Int
+                    if (6...9).contains(ref) {
+                        ox = WorldData.xGroupObjectHi[(ref - 6) * 8] << 8
+                        oy = 0
+                        oz = WorldData.zGroupObjectHi[(ref - 6) * 8] << 8
+                    } else {
+                        ox = WorldData.objectX(ref); oy = WorldData.objectY(ref); oz = WorldData.objectZ(ref)
+                    }
+                    result = (ox + dx, oy + dy, oz + dz)
+                }
+            } else {
+                let parent = ref - 40
+                if let (bx, by, bz) = resolve(parent, &visiting) {
+                    result = (bx + dx, by + dy, bz + dz)
+                } else {
+                    result = nil
+                }
+            }
+            world[pid] = result
+            done[pid] = true
+            return result
+        }
+
+        var visiting = Set<Int>()
+        for pid in 0..<n where !done[pid] { _ = resolve(pid, &visiting) }
+        return world
+    }
+
+    /// Every world point, in the plane's frame, turned for the chosen view direction.
+    public static func transformedPoints(_ f: FlightModel) -> [(Double, Double, Double)?] {
+        let viewOffsets = [0, 49152, 16384, 32768]
+        let yawOffset = viewOffsets[f.viewDirection]
+        let world = worldPoints(legacy: f.legacyFlightModel)
+        let n = WorldData.points.count
 
         var body = [(Double, Double, Double)?](repeating: nil, count: n)
         let ang = Double(yawOffset) * 2.0 * Double.pi / 65536.0
@@ -237,6 +328,106 @@ public enum Projection {
         return out
     }
 
+    public static func objectId(forPoint pid: Int) -> Int { resolveObject(pid) }
+
+    /// Line geometry tagged by world object ID for colored Hi-Res rendering.
+    public static func wireframeByObject(_ f: FlightModel, cx: Double, cy: Double, fovX: Double, fovY: Double,
+                                         xmax: Double, ymax: Double) -> [(x0: Double, y0: Double, x1: Double, y1: Double, obj: Int, lineId: Int)] {
+        let body = transformedPoints(f)
+        let zNear = 15.0
+        var out: [(x0: Double, y0: Double, x1: Double, y1: Double, obj: Int, lineId: Int)] = []
+        for (lineId, (ps, pe)) in WorldData.lines.enumerated() where lineId != 0 {
+            guard var b0 = body[ps], var b1 = body[pe] else { continue }
+            if b0.2 <= zNear && b1.2 <= zNear { continue }
+            if b0.2 < zNear {
+                let t = (zNear - b0.2) / (b1.2 - b0.2)
+                b0.0 += t * (b1.0 - b0.0); b0.1 += t * (b1.1 - b0.1); b0.2 = zNear
+            } else if b1.2 < zNear {
+                let t = (zNear - b1.2) / (b0.2 - b1.2)
+                b1.0 += t * (b0.0 - b1.0); b1.1 += t * (b0.1 - b1.1); b1.2 = zNear
+            }
+            let sx0 = cx + fovX * (b0.0 / b0.2), sy0 = cy - fovY * (b0.1 / b0.2)
+            let sx1 = cx + fovX * (b1.0 / b1.2), sy1 = cy - fovY * (b1.1 / b1.2)
+            if let c = clipLine(sx0, sy0, sx1, sy1, 0, 0, xmax, ymax) {
+                let obj = ps <= 19 ? 1 : resolveObject(ps)
+                out.append((c.0, c.1, c.2, c.3, obj, lineId))
+            }
+        }
+        return out
+    }
+
+    /// World-space polygon clipped cleanly against `zNear = 15.0` and projected to canopy pixels.
+    public static func projectWorldPolygon(_ pts: [(Double, Double, Double)], flight f: FlightModel,
+                                           cx: Double, cy: Double, fovX: Double, fovY: Double) -> [(Double, Double)]? {
+        let viewOffsets = [0, 49152, 16384, 32768]
+        let ang = Double(viewOffsets[f.viewDirection]) * 2.0 * Double.pi / 65536.0
+        let cosA = cos(ang), sinA = sin(ang)
+
+        let camPts: [(Double, Double, Double)] = pts.map { (wx, wy, wz) in
+            let (bx, by, bz) = f.matrices.worldToBody(wx - Double(f.xPlane), wy - Double(f.yPlane), wz - Double(f.zPlane))
+            let fbx = Double(bx), fby = Double(by), fbz = Double(bz)
+            if ang == 0 { return (fbx, fby, fbz) }
+            return (fbx * cosA + fbz * sinA, fby, -fbx * sinA + fbz * cosA)
+        }
+
+        let zNear = 15.0
+        var clipped: [(Double, Double, Double)] = []
+        guard !camPts.isEmpty else { return nil }
+        for i in 0..<camPts.count {
+            let cur = camPts[i]
+            let nxt = camPts[(i + 1) % camPts.count]
+            let curIn = cur.2 >= zNear
+            let nxtIn = nxt.2 >= zNear
+            if curIn { clipped.append(cur) }
+            if curIn != nxtIn {
+                let t = (zNear - cur.2) / (nxt.2 - cur.2)
+                clipped.append((cur.0 + t * (nxt.0 - cur.0), cur.1 + t * (nxt.1 - cur.1), zNear))
+            }
+        }
+        guard clipped.count >= 3 else { return nil }
+        return clipped.map { (cx + fovX * ($0.0 / $0.2), cy - fovY * ($0.1 / $0.2)) }
+    }
+
+    /// Projects and clips a 3D world-space segment against `zNear = 15.0` and the canopy bounds.
+    public static func projectLine3D(_ p0: (Double, Double, Double), _ p1: (Double, Double, Double),
+                                     flight f: FlightModel, cx: Double, cy: Double, fovX: Double, fovY: Double,
+                                     xmax: Double, ymax: Double) -> (Double, Double, Double, Double)? {
+        let viewOffsets = [0, 49152, 16384, 32768]
+        let ang = Double(viewOffsets[f.viewDirection]) * 2.0 * Double.pi / 65536.0
+        let cosA = cos(ang), sinA = sin(ang)
+        func toCam(_ p: (Double, Double, Double)) -> (Double, Double, Double) {
+            let (bx, by, bz) = f.matrices.worldToBody(p.0 - Double(f.xPlane), p.1 - Double(f.yPlane), p.2 - Double(f.zPlane))
+            let fbx = Double(bx), fby = Double(by), fbz = Double(bz)
+            if ang == 0 { return (fbx, fby, fbz) }
+            return (fbx * cosA + fbz * sinA, fby, -fbx * sinA + fbz * cosA)
+        }
+        var b0 = toCam(p0), b1 = toCam(p1)
+        let zNear = 15.0
+        if b0.2 <= zNear && b1.2 <= zNear { return nil }
+        if b0.2 < zNear {
+            let t = (zNear - b0.2) / (b1.2 - b0.2)
+            b0 = (b0.0 + t * (b1.0 - b0.0), b0.1 + t * (b1.1 - b0.1), zNear)
+        } else if b1.2 < zNear {
+            let t = (zNear - b1.2) / (b0.2 - b1.2)
+            b1 = (b1.0 + t * (b0.0 - b1.0), b1.1 + t * (b0.1 - b1.1), zNear)
+        }
+        return clipLine(cx + fovX * (b0.0 / b0.2), cy - fovY * (b0.1 / b0.2),
+                        cx + fovX * (b1.0 / b1.2), cy - fovY * (b1.1 / b1.2), 0, 0, xmax, ymax)
+    }
+
+    /// World up `(0, 1, 0)` in active camera space across all 4 cockpit views.
+    public static func cameraUpVector(_ f: FlightModel) -> (Double, Double, Double) {
+        let viewOffsets = [0, 49152, 16384, 32768]
+        let ang = Double(viewOffsets[f.viewDirection]) * 2.0 * Double.pi / 65536.0
+        let cosA = cos(ang), sinA = sin(ang)
+        let m = f.matrices.m1
+        let ux = m[1], uy = m[4], uz = m[7]
+        let rux = ang == 0 ? ux : (ux * cosA + uz * sinA)
+        let ruz = ang == 0 ? uz : (-ux * sinA + uz * cosA)
+        let len = max(sqrt(rux * rux + uy * uy + ruz * ruz), 1e-9)
+        return (rux / len, uy / len, ruz / len)
+    }
+
     /// The signed pitch angle (-32768..32768) and roll in radians, as both views use them.
     public static func pitchAndRoll(_ f: FlightModel) -> (pitch: Int, pitchRad: Double, roll: Double) {
         let roll = Double(f.zPlaneAngle) * 2.0 * Double.pi / 65536.0
@@ -247,6 +438,13 @@ public enum Projection {
 
     /// Indicated airspeed in mph, as the dials show it.
     public static func airspeed(_ f: FlightModel) -> Double { max(Double(f.zVelocityP) * 125.0 / 3072.0, 0) }
+
+    /// World offset `(dx, dz)` rotated into heading-up radar coordinates:
+    /// `+right` is off the right wing (3 o'clock), `+ahead` is straight ahead of the nose (12 o'clock).
+    public static func radarRelative(dx: Double, dz: Double, heading: Double) -> (right: Double, ahead: Double) {
+        let c = cos(heading), s = sin(heading)
+        return (dx * c - dz * s, dx * s + dz * c)
+    }
 }
 
 public final class BBCRenderer {
@@ -269,6 +467,10 @@ public final class BBCRenderer {
     public var fb = PixelBuffer(width: BBCRenderer.width, height: BBCRenderer.height)
     public private(set) var dashPixels = [RGB](repeating: Palette.black, count: BBCRenderer.width * BBCRenderer.dashH)
     public var showGunsights = true
+    /// Wraps status banners cleanly inside 160 px; kept `false` in `Trace.run()` for v1.0 Rust trace parity.
+    public var wrapBanners = false
+    /// Rotates the radar display relative to aircraft heading and centers on the ROM cross; kept `false` in `Trace.run()`.
+    public var headingUpRadar = false
 
     public init() { decodeDashboard() }
 
@@ -374,7 +576,13 @@ public final class BBCRenderer {
         // Alerts
         if f.stalling { fb.drawText("STALL", 80, 20, Palette.red, centerX: true) }
         if f.gForceHigh { fb.drawText("G", 80, 32, Palette.amber, centerX: true) }
-        if !f.scoreBanner.isEmpty { fb.drawText(f.scoreBanner, 80, 6, Palette.white, centerX: true) }
+        if !f.scoreBanner.isEmpty {
+            if wrapBanners {
+                fb.drawTextWrapped(f.scoreBanner, centerX: 80, topY: 6, maxChars: 21, lineHeight: 10, color: Palette.white)
+            } else {
+                fb.drawText(f.scoreBanner, 80, 6, Palette.white, centerX: true)
+            }
+        }
 
         // The dashboard bitmap
         let start = BBCRenderer.canopyH * W
@@ -442,17 +650,33 @@ public final class BBCRenderer {
         if f.brakesStatus == 1 { fb.set(BBCRenderer.posLampBrakes.0, BBCRenderer.posLampBrakes.1, Palette.amber) }
 
         // Radar
-        let (rcx, rcy) = BBCRenderer.posRadar
-        fb.set(rcx, rcy, Palette.white)
-        let scale = 14.0 / 65536.0
-        let rdx = round64(Double(WorldData.objectX(1) - f.xPlane) * scale)
-        let rdy = round64(Double(WorldData.objectZ(1) - f.zPlane) * scale)
-        if rdx * rdx + rdy * rdy <= 196 { fb.set(rcx + rdx, rcy - rdy, Palette.white) }
-        if f.themeActive {
-            for a in f.aliens where a.isAlive {
-                let adx = round64(Double(a.x - f.xPlane) * scale)
-                let ady = round64(Double(a.z - f.zPlane) * scale)
-                if adx * adx + ady * ady <= 196 { fb.set(rcx + adx, rcy - ady, Palette.red) }
+        if headingUpRadar {
+            let rcx = 140, rcy = 207 // Actual aircraft cross baked into DashboardROM
+            let hdg = Double(f.yPlaneAngle) * 2.0 * Double.pi / 65536.0
+            let scale = 13.0 / 36000.0
+            func plotBlip(wx: Int, wz: Int, col: RGB) {
+                let (relR, relA) = Projection.radarRelative(dx: Double(wx - f.xPlane), dz: Double(wz - f.zPlane), heading: hdg)
+                let px = min(max(rcx + round64(relR * scale), 127), 153)
+                let py = min(max(rcy - round64(relA * scale), 179), 224)
+                fb.set(px, py, col)
+            }
+            plotBlip(wx: WorldData.objectX(1) + 128, wz: WorldData.objectZ(1) + 3072, col: Palette.white)
+            if f.themeActive {
+                for a in f.aliens where a.isAlive { plotBlip(wx: a.x, wz: a.z, col: Palette.red) }
+            }
+        } else {
+            let (rcx, rcy) = BBCRenderer.posRadar
+            fb.set(rcx, rcy, Palette.white)
+            let scale = 14.0 / 65536.0
+            let rdx = round64(Double(WorldData.objectX(1) - f.xPlane) * scale)
+            let rdy = round64(Double(WorldData.objectZ(1) - f.zPlane) * scale)
+            if rdx * rdx + rdy * rdy <= 196 { fb.set(rcx + rdx, rcy - rdy, Palette.white) }
+            if f.themeActive {
+                for a in f.aliens where a.isAlive {
+                    let adx = round64(Double(a.x - f.xPlane) * scale)
+                    let ady = round64(Double(a.z - f.zPlane) * scale)
+                    if adx * adx + ady * ady <= 196 { fb.set(rcx + adx, rcy - ady, Palette.red) }
+                }
             }
         }
     }

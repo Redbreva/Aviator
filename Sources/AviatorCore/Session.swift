@@ -120,6 +120,8 @@ public final class Session {
             bestPilot = rec.best_pilot
         }
         flight.highScore = highScore
+        bbc.wrapBanners = true
+        bbc.headingUpRadar = true
         bannerMessage = "ACORNSOFT AVIATOR - READY FOR TAKEOFF"
         bannerTimer = 3.0
         flight.showScoreBanner("ACORNSOFT AVIATOR - READY FOR TAKEOFF", 180)

@@ -82,14 +82,14 @@ final class Screen {
             ("PITCH (ELEVATOR)", "L (UP) / < (DOWN) or LEFT STICK Y"),
             ("ROLL (AILERONS)", "S (LEFT) / D (RIGHT) or LEFT STICK X"),
             ("RUDDER (YAW)", "A (LEFT) / + (RIGHT) / SHIFT-W (CTR)"),
-            ("THROTTLE", "E (OPEN) / W (CLOSE) or RIGHT TRIGGER"),
-            ("ENGINE / GEAR / FLAPS / BRAKES", "T (ENGINE) | U (GEAR) | F (FLAPS) | B (BRAKES)"),
-            ("MACHINE GUNS", "RETURN / SPACE or LEFT TRIGGER"),
+            ("THROTTLE", "E (OPEN) / W (CLOSE) · R2/L2 or D-PAD"),
+            ("ENGINE / GEAR / FLAPS / BRAKES", "T (ENG) | U (GEAR) | F (FLAPS) | B (BRK)"),
+            ("MACHINE GUNS", "RETURN / SPACE or R1 / RB"),
         ]
         var y = top + 335 * s
         for (title, desc) in controls {
-            p.text(CGPoint(x: cx - 280 * s, y: y), .leftTop, title, fSm, Painter.color(200, 205, 220))
-            p.text(CGPoint(x: cx + 20 * s, y: y), .leftTop, desc, fSm, Painter.color(240, 240, 250))
+            p.text(CGPoint(x: cx - 320 * s, y: y), .leftTop, title, fSm, Painter.color(200, 205, 220))
+            p.text(CGPoint(x: cx + 10 * s, y: y), .leftTop, desc, fSm, Painter.color(240, 240, 250))
             y += 24 * s
         }
         rule(490)

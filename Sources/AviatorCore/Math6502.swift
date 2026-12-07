@@ -111,9 +111,9 @@ public struct RotationMatrices {
 
     public init() {}
 
-    public mutating func update(pitch: Double, yaw: Double, roll: Double) {
+    public mutating func update(pitch: Double, yaw: Double, roll: Double, legacyYawSign: Bool = false) {
         let cx = cos(pitch), sx = sin(pitch)
-        let cy = cos(yaw), sy = sin(yaw)
+        let cy = cos(yaw), sy = legacyYawSign ? sin(yaw) : -sin(yaw)
         let cz = cos(roll), sz = sin(roll)
         m1 = [
             cy * cz - sy * sx * sz, -cx * sz, sy * cz + cy * sx * sz,
@@ -126,9 +126,9 @@ public struct RotationMatrices {
     }
 
     /// Matrices from 16-bit angles (0..65535).
-    public mutating func compute(pitch: Int, yaw: Int, roll: Int) {
+    public mutating func compute(pitch: Int, yaw: Int, roll: Int, legacyYawSign: Bool = false) {
         let k = 2.0 * Double.pi / 65536.0
-        update(pitch: Double(pitch) * k, yaw: Double(yaw) * k, roll: Double(roll) * k)
+        update(pitch: Double(pitch) * k, yaw: Double(yaw) * k, roll: Double(roll) * k, legacyYawSign: legacyYawSign)
     }
 
     @inline(__always)

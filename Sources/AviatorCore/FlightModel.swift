@@ -27,6 +27,10 @@ public final class FlightModel {
     public static let maxFuel = 65
     public static let acornsvilleX = 20 * 256
     public static let acornsvilleZ = 30 * 256
+    public static let townCenterX = 1580
+    public static let townCenterZ = 1150
+    public static let bridgeCenterX = 19960
+    public static let bridgeCenterZ = 34438
 
     public var matrices = RotationMatrices()
 
@@ -95,6 +99,8 @@ public final class FlightModel {
     public var alienClock = 0.0
     /// Rust/Python v1.0 alien pace (every 4th frame at any frame rate). Only the Rust trace uses it.
     public var legacyAlienPace = false
+    /// Rust/Python v1.0 6DOF flight model (including original yaw matrix sign and uncapped trim).
+    public var legacyFlightModel = false
     public var alienDestroyedCount = 0
     public var tooLate = false
 
@@ -158,7 +164,7 @@ public final class FlightModel {
     }
 
     public func updateMatrices() {
-        matrices.compute(pitch: xPlaneAngle, yaw: yPlaneAngle, roll: zPlaneAngle)
+        matrices.compute(pitch: xPlaneAngle, yaw: yPlaneAngle, roll: zPlaneAngle, legacyYawSign: legacyFlightModel)
     }
 
     // MARK: Controls
@@ -350,8 +356,10 @@ public final class FlightModel {
             } else if aliens[i].slot == 33 {
                 hasFlying = true
                 aliens[i].state += 1
-                let dx = FlightModel.acornsvilleX - aliens[i].x
-                let dz = FlightModel.acornsvilleZ - aliens[i].z
+                let targetX = legacyFlightModel ? FlightModel.acornsvilleX : FlightModel.townCenterX
+                let targetZ = legacyFlightModel ? FlightModel.acornsvilleZ : FlightModel.townCenterZ
+                let dx = targetX - aliens[i].x
+                let dz = targetZ - aliens[i].z
                 let dist = Double(dx * dx + dz * dz).squareRoot()
                 if dist < 300 {
                     tooLate = true
@@ -438,16 +446,19 @@ public final class FlightModel {
         var yFlapsLift = 0
         if zLiftDrag > 0 {
             if flapsStatus == 0 {
-                xMoments += (zLiftDrag * 8) >> 8
+                let trimFlow = legacyFlightModel ? zLiftDrag : min(zLiftDrag, 9000)
+                let trimNum = legacyFlightModel ? 8 : 4
+                xMoments += (trimFlow * trimNum) >> 8
             } else {
                 xMoments -= (zLiftDrag * 4) >> 8
                 yFlapsLift = zLiftDrag
             }
         }
 
-        let xControls = (zLiftDrag * elevatorPos) >> 8
-        let yControls = (zLiftDrag * rudderPos) >> 8
-        let zControls = (zLiftDrag * aileronPos) >> 8
+        let ctrlFlow = legacyFlightModel ? zLiftDrag : min(max(zLiftDrag, -8500), 8500)
+        let xControls = (ctrlFlow * elevatorPos) >> 8
+        let yControls = (ctrlFlow * rudderPos) >> 8
+        let zControls = (ctrlFlow * aileronPos) >> 8
 
         let yLiftFactor = stalling ? 39 : 156
         var zDragFactor = 22
@@ -556,9 +567,10 @@ public final class FlightModel {
         zTurn = round64(zTurnAccum)
 
         let (rx, ry, rz) = matrices.rollRotate(Double(xTurn), Double(yTurn), Double(zTurn))
+        let rollMult = legacyFlightModel ? 1.50 : 0.95
         xAngleAccum += (Double(rx) * 0.25) * dtScale
         yAngleAccum += (Double(ry) * 0.50) * dtScale
-        zAngleAccum += (Double(rz) * 1.50) * dtScale
+        zAngleAccum += (Double(rz) * rollMult) * dtScale
         xPlaneAngle = round64(xAngleAccum) & 0xFFFF
         yPlaneAngle = round64(yAngleAccum) & 0xFFFF
         zPlaneAngle = round64(zAngleAccum) & 0xFFFF
@@ -647,22 +659,38 @@ public final class FlightModel {
 
     public func checkFlyingSkills() {
         if onGround != 0 || crashed { return }
-        let z = WorldData.self
-        // Zone 0: the suspension bridge
-        let bX = (z.skillZoneHi[0] << 8) | z.skillZoneLo[0]
-        let bZ = (z.skillZoneHi[2] << 8) | z.skillZoneLo[2]
-        let bSize = z.skillZoneSize[0] << 8
-        if abs(xPlane - bX) < bSize && abs(zPlane - bZ) < bSize {
-            if yPlane > 40 && yPlane < 320 && scoreDisplayTimer == 0 {
+        if legacyFlightModel {
+            let z = WorldData.self
+            // Zone 0: the suspension bridge (legacy bug kept for Trace parity)
+            let bX = (z.skillZoneHi[0] << 8) | z.skillZoneLo[0]
+            let bZ = (z.skillZoneHi[2] << 8) | z.skillZoneLo[2]
+            let bSize = z.skillZoneSize[0] << 8
+            if abs(xPlane - bX) < bSize && abs(zPlane - bZ) < bSize {
+                if yPlane > 40 && yPlane < 320 && scoreDisplayTimer == 0 {
+                    addScore(250, "SKILL: UNDER SUSPENSION BRIDGE +250")
+                }
+            }
+            // Zone 1: Acornsville High Street
+            let hX = (z.skillZoneHi[1] << 8) | z.skillZoneLo[1]
+            let hZ = (z.skillZoneHi[3] << 8) | z.skillZoneLo[3]
+            let hSize = z.skillZoneSize[1] << 8
+            if abs(xPlane - hX) < hSize && abs(zPlane - hZ) < hSize {
+                if yPlane > 40 && yPlane < 250 && scoreDisplayTimer == 0 {
+                    addScore(200, "SKILL: ACORNSVILLE HIGH STREET +200")
+                }
+            }
+            return
+        }
+
+        // Suspension Bridge (Object 2 span at 19608..20312, Z=34406..34470, deck Y=80)
+        if abs(xPlane - FlightModel.bridgeCenterX) < 420 && abs(zPlane - FlightModel.bridgeCenterZ) < 220 {
+            if yPlane > 10 && yPlane < 85 && scoreDisplayTimer == 0 {
                 addScore(250, "SKILL: UNDER SUSPENSION BRIDGE +250")
             }
         }
-        // Zone 1: Acornsville High Street
-        let hX = (z.skillZoneHi[1] << 8) | z.skillZoneLo[1]
-        let hZ = (z.skillZoneHi[3] << 8) | z.skillZoneLo[3]
-        let hSize = z.skillZoneSize[1] << 8
-        if abs(xPlane - hX) < hSize && abs(zPlane - hZ) < hSize {
-            if yPlane > 40 && yPlane < 250 && scoreDisplayTimer == 0 {
+        // Acornsville High Street (Object 34 at X=1088..2112, Z=832..1664)
+        if abs(xPlane - FlightModel.townCenterX) < 600 && abs(zPlane - FlightModel.townCenterZ) < 500 {
+            if yPlane > 10 && yPlane < 260 && scoreDisplayTimer == 0 {
                 addScore(200, "SKILL: ACORNSVILLE HIGH STREET +200")
             }
         }

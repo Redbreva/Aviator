@@ -161,11 +161,11 @@ final class Input {
             gpElev = shaped(pad.ly)
             gpRud = shaped(pad.rx)
             if pad.r2 > 0.05 { gpUp = Double(pad.r2) }
-            if pad.l2 > 0.25 { gpFire = true }
+            if pad.l2 > 0.05 { gpDown = Double(pad.l2) }
             let b = pad.buttons
-            if b & (1 << 11) != 0 { gpUp = max(gpUp, 0.6) }
-            if b & (1 << 12) != 0 { gpDown = max(gpDown, 0.6) }
-            if b & (1 << 10) != 0 { gpUp = 1.0 }
+            if b & (1 << 11) != 0 { gpUp = max(gpUp, 0.65) }
+            if b & (1 << 12) != 0 { gpDown = max(gpDown, 0.65) }
+            if b & (1 << 10) != 0 { gpFire = true }
             for bit in 0..<16 where newly & (1 << UInt32(bit)) != 0 {
                 switch bit {
                 case 0: c.toggleGear = true
@@ -177,7 +177,7 @@ final class Input {
                 case 7: c.toggleGunsight = true
                 case 8: c.themeToggle = true
                 case 9: c.toggleBrakes = true
-                case 10: c.toggleFlaps = true
+                case 14: c.toggleFlaps = true
                 default: break
                 }
             }

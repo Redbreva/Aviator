@@ -40,9 +40,10 @@ enum Snapshot {
             if let img = render(s, screen) { write(img, dir.appendingPathComponent(name + ".png")) }
         }
 
-        // On the runway, ready for take-off
+        // On the runway, ready for take-off (first capture startup banner cleanly wrapped in BBC Mode)
         var s = Session(recordsURL: nil)
         s.flight.random = { 0.5 }
+        shoot(s, "01b_bbc_banner")
         fly(s, 200) { _ in FlightControls() }  // after the opening banner
         shoot(s, "01_bbc_runway")
         s.hiresMode = true
@@ -100,6 +101,46 @@ enum Snapshot {
         s.screen = .crashed
         s.hiresMode = true
         shoot(s, "08_crash")
+
+        // Low-level flypast of Acornsville (Town Hall, Clock Tower, Shops, High Street)
+        s = Session(recordsURL: nil)
+        s.hiresMode = true
+        s.flight.xPlane = 2750
+        s.flight.yPlane = 420
+        s.flight.zPlane = 2750
+        s.flight.yPlaneAngle = 39321 // ~216 deg SW framing entire village + Clock Tower spire
+        s.flight.xPlaneAngle = 65536 - 1100
+        s.flight.engineStatus = 1
+        s.flight.throttle = 920
+        s.flight.engineRpm = 23
+        s.flight.ucStatus = 0
+        s.flight.brakesStatus = 0
+        s.flight.onGround = 0
+        s.flight.xVelocityP = 0
+        s.flight.zVelocityP = 3800
+        s.flight.showScoreBanner("ACORNSVILLE APPROACH", 60)
+        s.flight.updateMatrices()
+        shoot(s, "09_hires_acornsville")
+
+        // Low approach north across the Lake toward the Suspension Bridge
+        s = Session(recordsURL: nil)
+        s.hiresMode = true
+        s.flight.xPlane = 19960
+        s.flight.yPlane = 135
+        s.flight.zPlane = 33050
+        s.flight.yPlaneAngle = 0
+        s.flight.xPlaneAngle = 65536 - 360
+        s.flight.engineStatus = 1
+        s.flight.throttle = 960
+        s.flight.engineRpm = 24
+        s.flight.ucStatus = 0
+        s.flight.brakesStatus = 0
+        s.flight.onGround = 0
+        s.flight.xVelocityP = 0
+        s.flight.zVelocityP = 4200
+        s.flight.showScoreBanner("SUSPENSION BRIDGE APPROACH", 60)
+        s.flight.updateMatrices()
+        shoot(s, "10_hires_bridge")
     }
 }
 

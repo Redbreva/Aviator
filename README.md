@@ -1,4 +1,4 @@
-# Aviator (macOS Native Edition) — v2.0
+# Aviator (macOS Native Edition) — v2.1
 
 A standalone, native macOS recreation of **Geoff Crammond's 1983 BBC Micro flight simulator *Aviator*** (Acornsoft), built in Swift with **AppKit**, **AVFoundation**, **GameController** and **CoreHaptics** — zero external dependencies, an 868 KB app.
 
@@ -20,14 +20,26 @@ The game logic is a reconstruction based on Mark Moxon's fully documented disass
 |---|---|---|
 | ![Amber phosphor](docs/06_bbc_amber.png) | ![The Theme](docs/07_hires_theme.png) | ![Crash](docs/08_crash.png) |
 
+| Acornsville Approach (Hi-Res) | Suspension Bridge & Lake (Hi-Res) | Wrapped BBC Banner |
+|---|---|---|
+| ![Acornsville Approach](docs/09_hires_acornsville.png) | ![Suspension Bridge](docs/10_hires_bridge.png) | ![Wrapped BBC Banner](docs/01b_bbc_banner.png) |
+
 ## Downloads
 
 | Release | What | Files |
 |---|---|---|
-| **v2.0** | Native Swift app (this code) | `Aviator-v2.0-macOS-arm64.dmg` / `.zip` |
+| **v2.1** | Native Swift app (this code) | `Aviator-v2.1-macOS-arm64.dmg` / `.zip` |
+| **v2.0** | Previous Swift release | `Aviator-v2.0-macOS-arm64.dmg` / `.zip` |
 | **v1.0** | The earlier Python and Rust versions | `Aviator-v1.0-Python.zip`, `Aviator-v1.0-Rust-macOS-arm64.zip` |
 
 Both are on the [Releases](../../releases) page. The app is ad hoc signed, not notarised: the first time, right-click **Aviator.app** and choose **Open** (or allow it in **System Settings › Privacy & Security**).
+
+## What's New in v2.1
+
+- **Rebuilt Hi-Res Spitfire Mk.II Cockpit & 3D World**: brushed gunmetal & stitched leather glare-shield fascia, blind-flying Six-Pack with sky/earth Artificial Horizon, rotating compass rose, 3D throttle quadrant, graduated atmospheric sky, green English countryside, charcoal tarmac Runway 36, filled cerulean Lake & River, solid 3D Acornsville (Town Hall, Clock Tower & High Street), and solid 3D Suspension Bridge.
+- **Fixed 6DOF Yaw Stability & Flight Handling**: corrected the inverted yaw rotation matrix sign that caused runaway flat spins and stalls, smoothed hands-off cruise trim, and added high-speed control stiffening.
+- **Heading-Up Tactical Radar & NAV Aid**: both Hi-Res and BBC Mode 5 radars now rotate relative to aircraft heading (with `RWY`, `BRG`, `TWN` markers, rotating `N/E/S/W` ring, and a top-right `NAV` compass bearing & distance HUD).
+- **Controller & BBC Polish**: `LT`/`L2` closes throttle symmetrically with `RT`/`R2`, `RB`/`R1` fires guns, `D-pad right` toggles flaps; BBC Mode 5 wraps long startup/controller/score banners cleanly inside 160 px; fixed the Suspension Bridge and Acornsville High Street skill zones.
 
 ## What's New in v2.0
 
@@ -44,7 +56,7 @@ Both are on the [Releases](../../releases) page. The app is ad hoc signed, not n
 
 - **Two Display Modes (`F12`)**:
   - **BBC Mode 5**: the 160×256 split screen of the original — wireframe canopy view above, the decoded dashboard below — with CRT scanlines and **Classic / Green / Amber** phosphor (`O`).
-  - **Hi-Res Vector Cockpit**: a 1024×768 redraw with round dials, a rolling artificial horizon, compass, VSI, turn and slip, a control-position box, fuel bar, and a 25-mile radar with alien blips.
+  - **Hi-Res Cockpit**: a 1024×768 Spitfire Mk.II cockpit with a graduated atmospheric sky, green countryside, asphalt Runway 36 tarmac, color-coded 3D landmarks, a blind-flying Six-Pack with sky/earth Artificial Horizon, rotating compass rose, VSI, turn & slip, 3D throttle lever, control-position monitor, fuel/RPM bars, and a 25-mile tactical radar.
 - **The Flight Model**: six degrees of freedom, air density falling with height, stalls with a wing drop, undercarriage and flaps drag, high-g warning, brakes, and refuelling when parked on the runway.
 - **Skill Scoring**: under the suspension bridge (+250), down Acornsville High Street (+200), a runway landing after climbing above 512 ft (+150), or a landing in a field (+50).
 - **The Theme**: fire your guns while parked on the runway (engine off, brakes on) and eight aliens land, feed and grow, then fly at Acornsville. Shoot them all for a wave bonus; each new wave is faster.
@@ -66,10 +78,10 @@ Both are on the [Releases](../../releases) page. The app is ad hoc signed, not n
 - **Function-key strip**: every `F1`–`F12` action can also be clicked on the strip under the screen. `F7` turns the controller on or off; `Shift+F7` changes stick sensitivity.
 - **Controllers (Xbox / PlayStation)**:
   - Left stick: pitch and roll · Right stick: rudder
-  - `RT` / `R2`: throttle open · D-pad up / down: throttle open / close
-  - `LT` / `L2`: fire guns
+  - `RT` / `R2`: throttle open · `LT` / `L2`: throttle close · D-pad up / down: throttle open / close
+  - `RB` / `R1`: fire guns
   - `A` / `Cross`: gear · `B` / `Circle`: view · `X` / `Square`: centre rudder · `Y` / `Triangle`: engine
-  - `LB` / `L1`: brakes · `RB` / `R1`: flaps (and full throttle while held)
+  - `LB` / `L1`: brakes · D-pad right: flaps
   - Left-stick click: gunsight · Right-stick click: The Theme
   - `Menu` / `Options`: pause · `View` / `Create` / touchpad: restart
 
@@ -86,9 +98,7 @@ Press `Space` before starting the engine and you start **The Theme** instead.
 
 v2.0 fixes the worst of v1.0, but Aviator still needs more work:
 
-- In BBC mode, long score messages run off the sides of the screen.
-- The bridge bonus is awarded repeatedly while climbing out from the runway.
-- The stick sensitivity and Hi-Res engine sound are first attempts and still need tuning.
+- The Hi-Res engine sound is a first attempt and still needs tuning.
 - The v1.0 Python and Rust downloads still have the fast-Theme bug.
 
 ## User Guide
@@ -105,7 +115,7 @@ It is built from `docs/guide/Aviator_UserGuide.md` by `python3 docs/guide/build_
 open ~/Developer/Builds/Aviator/Aviator.app
 ```
 
-Everything is built outside the repository, in `~/Developer/Builds/Aviator/` (set `AVIATOR_BUILD_DIR` to change it), so nothing is built inside iCloud Drive. `./package_release.sh 2.0` builds the release `.dmg` and `.zip` in `dist/` there. `AviatorApp --snapshot <dir>` renders the gallery screenshots above, and `AviatorApp --trace` prints the scripted flight used to check the Swift version against Rust.
+Everything is built outside the repository, in `~/Developer/Builds/Aviator/` (set `AVIATOR_BUILD_DIR` to change it), so nothing is built inside iCloud Drive. `./package_release.sh 2.1` builds the release `.dmg` and `.zip` in `dist/` there. `AviatorApp --snapshot <dir>` renders the gallery screenshots above, and `AviatorApp --trace` prints the scripted flight used to check the Swift version against Rust.
 
 The v1.0 Python and Rust source is kept at the [`v1.0`](../../tree/v1.0) tag.
 

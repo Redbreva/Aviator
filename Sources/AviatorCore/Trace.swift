@@ -34,6 +34,7 @@ public enum Trace {
     public static func run() -> String {
         let f = FlightModel()
         f.legacyAlienPace = true  // the Rust v1.0 pace, so the trace matches Rust exactly
+        f.legacyFlightModel = true
         let r = BBCRenderer()
         var out: [String] = []
         for n in 0..<1500 {

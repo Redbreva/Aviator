@@ -1,6 +1,6 @@
 ---
 title: Aviator
-subtitle: macOS Native Edition, version 2.0
+subtitle: macOS Native Edition, version 2.1
 cover: ../04_bbc_climb.png
 cover_alt: Climbing out over the suspension bridge, BBC Mode 5
 palette: 1F3B5C 3C6E9F E4EDF6
@@ -42,7 +42,7 @@ This version is a reconstruction based on Mark Moxon’s fully documented disass
 # Getting Started
 
 ## Installing
-1. Download **Aviator-v2.0-macOS-arm64.dmg** (or the **.zip**) from the GitHub Releases page.
+1. Download **Aviator-v2.1-macOS-arm64.dmg** (or the **.zip**) from the GitHub Releases page.
 2. Open the .dmg and drag **Aviator** onto **Applications**.
 3. The app is signed for this Mac but not notarised by Apple. The first time, **right-click Aviator and choose Open**, then confirm. If macOS still refuses, open **System Settings › Privacy & Security** and click **Open Anyway**.
 
@@ -107,14 +107,15 @@ Connect a controller by Bluetooth or USB before or during play; a banner confirm
 | Left stick               | Pitch and roll                       |
 | Right stick              | Rudder                               |
 | RT / R2                  | Throttle open (analogue)             |
+| LT / L2                  | Throttle close (analogue)            |
 | D-pad up / down          | Throttle open / close                |
-| LT / L2                  | Fire guns                            |
+| D-pad right              | Flaps                                |
+| RB / R1                  | Fire guns                            |
 | A / Cross                | Undercarriage                        |
 | B / Circle               | Cycle the view                       |
 | X / Square               | Centre the rudder                    |
 | Y / Triangle             | Engine on / off                      |
 | LB / L1                  | Brakes                               |
-| RB / R1                  | Flaps (and full throttle while held) |
 | Left-stick click         | Gunsight on / off                    |
 | Right-stick click        | Start or stop The Theme              |
 | Menu / Options           | Pause                                |
@@ -136,7 +137,7 @@ From left to right across the dashboard:
 - **Artificial horizon** (top) and **compass** (below).
 - **Controls box** — the dot shows the position of the control column, the bar beneath shows the rudder.
 - **VSI** (rate of climb, top) and **turn and slip** indicator (below).
-- **Fuel**, the **radar** (25 miles, with the airfield and any aliens), and the lamps **U** (gear down), **F** (flaps down), **B** (brakes on) and **T** (The Theme running).
+- **Fuel**, the heading-up **radar** (with `RWY`, `BRG`, `TWN`, rotating N/E/S/W bearings, and aliens), and the lamps **U** (gear down), **F** (flaps down), **B** (brakes on) and **T** (The Theme running). Hi-Res mode also shows top-right `NAV` compass bearings and distances.
 
 The BBC Mode 5 screen has the same instruments in the original layout.
 
@@ -198,7 +199,7 @@ From the moment The Theme starts, you have a little under two minutes before the
 
 **F12** switches between the two displays during play.
 - **BBC Mode 5** reproduces the original 160×256 screen: wireframe canopy view above, the original dashboard below, drawn with CRT scanlines. **O** changes the phosphor colour between **Classic**, **Green** (like a P31 monitor) and **Amber**.
-- **Hi-Res** redraws everything as smooth vectors at 1024×768, with round dials, a rolling artificial horizon and a radar scope.
+- **Hi-Res** redraws everything at 1024×768 inside a Spitfire Mk II cockpit with round dials, a rolling sky/earth artificial horizon, graduated sky, countryside terrain, tarmac runway, solid 3D Acornsville and Suspension Bridge, filled Lake & River, top-right `NAV` aid, and a heading-up radar scope.
 
 | ![BBC Mode 5](../04_bbc_climb.png) | ![Green Phosphor](../05_bbc_green.png) | ![Amber Phosphor](../06_bbc_amber.png) |
 |---|---|---|
@@ -216,6 +217,12 @@ The Merlin engine note follows the throttle, with separate BBC-style and Hi-Res 
 - The stick sensitivity is remembered by the app.
 - Display, phosphor and timing choices start fresh each time.
 
+# What’s New in v2.1
+- **Spitfire Mk II Hi-Res Cockpit & 3D World**: graduated sky, green countryside, asphalt Runway 36, filled Lake & River, and solid 3D Acornsville and Suspension Bridge landmarks.
+- **Stable 6DOF Flight Handling**: fixed the inverted yaw rotation sign causing flat spins and stalls, smoothed cruise trim, and added high-speed control stiffening.
+- **Heading-Up Radar & NAV Aid**: heading-up rotation on both Hi-Res and BBC radars (`RWY`, `BRG`, `TWN`) plus a top-right `NAV` bearing/distance display.
+- **Controller & BBC Polish**: `LT`/`L2` closes throttle, `RB`/`R1` fires guns, `D-pad right` toggles flaps; BBC banners wrap cleanly inside 160 px; fixed the Bridge and Acornsville skill zones.
+
 # What’s New in v2.0
 - **Native Mac app** in place of the v1.0 Python and Rust versions: one small app, no runtime to install.
 - **The Theme** now runs at the original pace at 60 fps (in v1.0 the town fell about 23 seconds after the aliens appeared), and **F8** can switch it off as well as on.
@@ -224,6 +231,4 @@ The Merlin engine note follows the throttle, with separate BBC-style and Hi-Res 
 - Corrected key labels on the title page and function-key strip; tidier Hi-Res banners; **P** resumes from pause; the engine is silent while paused; the **Space** that restarts a flight no longer fires the guns.
 
 # Known Issues
-- In BBC mode, long score messages run off the sides of the screen.
-- The bridge bonus is awarded repeatedly while climbing out from the runway.
-- The stick sensitivity and Hi-Res engine sound are first attempts and will be tuned further.
+- The Hi-Res engine sound is a first attempt and will be tuned further.
