@@ -79,11 +79,23 @@ struct Painter {
         return f
     }
 
+    private static var regularCache: [Int: NSFont] = [:]
+
+    /// Menlo Regular, for the function key strip (as Manic Miner and Sentinel draw it).
+    static func monoRegular(_ size: CGFloat) -> NSFont {
+        let key = Int((size * 8).rounded())
+        if let f = regularCache[key] { return f }
+        let f = NSFont(name: "Menlo-Regular", size: size) ?? NSFont.monospacedSystemFont(ofSize: size, weight: .regular)
+        regularCache[key] = f
+        return f
+    }
+
     /// Draws text and returns the rectangle it took.
     @discardableResult
-    func text(_ p: CGPoint, _ align: Align, _ s: String, _ size: CGFloat, _ c: CGColor) -> CGRect {
+    func text(_ p: CGPoint, _ align: Align, _ s: String, _ size: CGFloat, _ c: CGColor, regular: Bool = false) -> CGRect {
         guard size > 0.5, !s.isEmpty else { return CGRect(origin: p, size: .zero) }
-        let attrs: [NSAttributedString.Key: Any] = [.font: Painter.mono(size), .foregroundColor: NSColor(cgColor: c) ?? .white]
+        let font = regular ? Painter.monoRegular(size) : Painter.mono(size)
+        let attrs: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: NSColor(cgColor: c) ?? .white]
         let str = NSAttributedString(string: s, attributes: attrs)
         let sz = str.size()
         let origin: CGPoint

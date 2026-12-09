@@ -1,4 +1,4 @@
-# Aviator (macOS Native Edition) — v2.1
+# Aviator (macOS Native Edition) — v2.11
 
 A standalone, native macOS recreation of **Geoff Crammond's 1983 BBC Micro flight simulator *Aviator*** (Acornsoft), built in Swift with **AppKit**, **AVFoundation**, **GameController** and **CoreHaptics** — zero external dependencies, an 868 KB app.
 
@@ -28,13 +28,18 @@ The game logic is a reconstruction based on Mark Moxon's fully documented disass
 
 | Release | What | Files |
 |---|---|---|
-| **v2.1** | Native Swift app (this code) | `Aviator-v2.1-macOS-arm64.dmg` / `.zip` |
+| **v2.11** | Restyled function-key strip (this code) | `Aviator-v2.11-macOS-arm64.dmg` / `.zip` |
+| **v2.1** | Hi-Res Spitfire cockpit and 3D world | `Aviator-v2.1-macOS-arm64.dmg` / `.zip` |
 | **v2.0** | Previous Swift release | `Aviator-v2.0-macOS-arm64.dmg` / `.zip` |
 | **v1.0** | The earlier Python and Rust versions | `Aviator-v1.0-Python.zip`, `Aviator-v1.0-Rust-macOS-arm64.zip` |
 
 Both are on the [Releases](../../releases) page. The app is ad hoc signed, not notarised: the first time, right-click **Aviator.app** and choose **Open** (or allow it in **System Settings › Privacy & Security**).
 
-## What's New in v2.1
+## What's New in v2.11
+
+- **Restyled function-key strip**, to match the other games in the series (Manic Miner, Sentinel): red bevelled keys with rounded corners on a dark bar, the key name in cream, its title in white and its setting in yellow. **F12** is blue while Hi-Res is on. Flying is unchanged.
+
+## What Was New in v2.1
 
 - **Rebuilt Hi-Res Spitfire Mk.II Cockpit & 3D World**: brushed gunmetal & stitched leather glare-shield fascia, blind-flying Six-Pack with sky/earth Artificial Horizon, rotating compass rose, 3D throttle quadrant, graduated atmospheric sky, green English countryside, charcoal tarmac Runway 36, filled cerulean Lake & River, solid 3D Acornsville (Town Hall, Clock Tower & High Street), and solid 3D Suspension Bridge.
 - **Fixed 6DOF Yaw Stability & Flight Handling**: corrected the inverted yaw rotation matrix sign that caused runaway flat spins and stalls, smoothed hands-off cruise trim, and added high-speed control stiffening.
@@ -115,7 +120,7 @@ It is built from `docs/guide/Aviator_UserGuide.md` by `python3 docs/guide/build_
 open ~/Developer/Builds/Aviator/Aviator.app
 ```
 
-Everything is built outside the repository, in `~/Developer/Builds/Aviator/` (set `AVIATOR_BUILD_DIR` to change it), so nothing is built inside iCloud Drive. `./package_release.sh 2.1` builds the release `.dmg` and `.zip` in `dist/` there. `AviatorApp --snapshot <dir>` renders the gallery screenshots above, and `AviatorApp --trace` prints the scripted flight used to check the Swift version against Rust.
+Everything is built outside the repository, in `~/Developer/Builds/Aviator/` (set `AVIATOR_BUILD_DIR` to change it), so nothing is built inside iCloud Drive. `./package_release.sh 2.11` builds the release `.dmg` and `.zip` in `dist/` there. `AviatorApp --snapshot <dir>` renders the gallery screenshots above, and `AviatorApp --trace` prints the scripted flight used to check the Swift version against Rust.
 
 The v1.0 Python and Rust source is kept at the [`v1.0`](../../tree/v1.0) tag.
 

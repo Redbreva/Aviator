@@ -126,10 +126,17 @@ final class Screen {
 enum KeyStrip {
     static let buttons = 12
 
+    /// Where button `i` sits: twelve keys across, as in Manic Miner and Sentinel.
+    static func buttonRect(_ strip: CGRect, _ i: Int) -> CGRect {
+        let s = strip.width / 1024
+        let margin = 8 * s, gap = 4 * s
+        let bw = (strip.width - 2 * margin - gap * CGFloat(buttons - 1)) / CGFloat(buttons)
+        return CGRect(x: strip.minX + margin + CGFloat(i) * (bw + gap), y: strip.minY + 6 * s, width: bw, height: strip.height - 12 * s)
+    }
+
     static func button(at pt: CGPoint, strip: CGRect) -> Int? {
         guard strip.contains(pt) else { return nil }
-        let i = Int(floor((pt.x - strip.minX) / (strip.width / CGFloat(buttons))))
-        return (0..<buttons).contains(i) ? i : nil
+        return (0 ..< buttons).first { buttonRect(strip, $0).contains(pt) }
     }
 
     static func specs(_ session: Session) -> [(String, String, [String])] {
@@ -155,36 +162,37 @@ enum KeyStrip {
         ]
     }
 
-    static func draw(_ p: Painter, _ strip: CGRect, _ s: CGFloat, _ session: Session, hover: Int?) {
-        p.rectFilled(strip, Painter.color(16, 17, 22))
-        p.line(CGPoint(x: strip.minX, y: strip.minY), CGPoint(x: strip.maxX, y: strip.minY), 1 * s, Painter.color(70, 75, 95))
-        let bw = strip.width / CGFloat(buttons)
+    /// The strip in the style of Manic Miner and Sentinel: red bevelled keys on a dark bar, the key
+    /// name in cream, its title in white and its setting in yellow. F12 is blue in Hi-Res.
+    static func draw(_ p: Painter, _ strip: CGRect, _ scale: CGFloat, _ session: Session, hover: Int?) {
+        let s = max(strip.width / 1024, 0.25)
+        p.rectFilled(strip, Painter.color(28, 26, 24))
+        p.line(CGPoint(x: strip.minX, y: strip.minY), CGPoint(x: strip.maxX, y: strip.minY), max(2 * s, 1), Painter.color(110, 98, 82))
         for (i, (fk, nk, lines)) in specs(session).enumerated() {
-            let bx = strip.minX + CGFloat(i) * bw
-            let w = (strip.minX + CGFloat(i + 1) * bw) - bx
-            let r = CGRect(x: bx + 1 * s, y: strip.minY + 3 * s, width: w - 2 * s, height: strip.height - 6 * s)
-            let on = hover == i
-            let radius = (3 * s).rounded()
-            p.rectFilled(r, on ? Painter.color(28, 30, 42) : Painter.color(21, 22, 29), radius: radius)
-            p.rectStroke(r, 1 * s, on ? Painter.color(130, 140, 170) : Painter.color(46, 49, 62), radius: radius)
-
-            let fSize = 12 * s
-            let fr = p.text(CGPoint(x: r.minX + 5 * s, y: r.minY + 4 * s), .leftTop, fk, fSize, Painter.color(215, 75, 75))
-            if !nk.isEmpty {
-                let sr = p.text(CGPoint(x: fr.maxX + 2 * s, y: r.minY + 4 * s), .leftTop, "/", fSize, Painter.color(80, 85, 105))
-                p.text(CGPoint(x: sr.maxX + 2 * s, y: r.minY + 4 * s), .leftTop, nk, fSize, Painter.color(230, 230, 240))
+            let r = buttonRect(strip, i)
+            let hovered = hover == i
+            let on = i == buttons - 1 && session.hiresMode
+            let base: CGColor, top: CGColor, bottom: CGColor
+            if on {
+                base = hovered ? Painter.color(64, 158, 228) : Painter.color(44, 132, 200)
+                top = Painter.color(110, 195, 255); bottom = Painter.color(20, 68, 115)
+            } else {
+                base = hovered ? Painter.color(218, 52, 34) : Painter.color(186, 36, 22)
+                top = hovered ? Painter.color(248, 108, 86) : Painter.color(225, 76, 56); bottom = Painter.color(112, 16, 10)
             }
-            let spacing = 13 * s
-            let startY = r.minY + 22 * s + ((r.height - 22 * s) - CGFloat(lines.count) * spacing) / 2
-            for (j, line) in lines.enumerated() {
-                let col: CGColor
-                switch line {
-                case "RUN", "DOWN", "ON", "JOY", "Hi-Res": col = Painter.color(110, 220, 120)
-                case ".303 Cal": col = Painter.color(245, 190, 80)
-                case "OFF", "UP", "KEYS", "BBC Mode": col = Painter.color(175, 180, 195)
-                default: col = Painter.color(195, 200, 215)
-                }
-                p.text(CGPoint(x: r.midX, y: startY + (CGFloat(j) + 0.5) * spacing), .centerCenter, line, 11 * s, col)
+            let bevel = max(2 * s, 1)
+            p.rectFilled(r.insetBy(dx: -s, dy: -s), Painter.color(12, 10, 10), radius: 4 * s)
+            p.rectFilled(r, base, radius: 4 * s)
+            p.line(CGPoint(x: r.minX + 2 * s, y: r.minY + s), CGPoint(x: r.maxX - 2 * s, y: r.minY + s), bevel, top)
+            p.line(CGPoint(x: r.minX + 2 * s, y: r.maxY - 2 * s), CGPoint(x: r.maxX - 2 * s, y: r.maxY - 2 * s), bevel, bottom)
+
+            let label = nk.isEmpty ? fk : "\(fk)/\(nk)"
+            p.text(CGPoint(x: r.midX, y: r.minY + 4 * s), .centerTop, label, 11 * s, Painter.color(255, 240, 185), regular: true)
+            if let title = lines.first {
+                p.text(CGPoint(x: r.midX, y: r.minY + 19 * s), .centerTop, title.uppercased(), 10 * s, Painter.white, regular: true)
+            }
+            if lines.count > 1 {
+                p.text(CGPoint(x: r.midX, y: r.minY + 33 * s), .centerTop, lines[1].uppercased(), 10 * s, Painter.color(255, 228, 110), regular: true)
             }
         }
     }

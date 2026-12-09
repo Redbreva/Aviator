@@ -1,6 +1,6 @@
 ---
 title: Aviator
-subtitle: macOS Native Edition, version 2.1
+subtitle: macOS Native Edition, version 2.11
 cover: ../04_bbc_climb.png
 cover_alt: Climbing out over the suspension bridge, BBC Mode 5
 palette: 1F3B5C 3C6E9F E4EDF6
@@ -42,7 +42,7 @@ This version is a reconstruction based on Mark Moxon’s fully documented disass
 # Getting Started
 
 ## Installing
-1. Download **Aviator-v2.1-macOS-arm64.dmg** (or the **.zip**) from the GitHub Releases page.
+1. Download **Aviator-v2.11-macOS-arm64.dmg** (or the **.zip**) from the GitHub Releases page.
 2. Open the .dmg and drag **Aviator** onto **Applications**.
 3. The app is signed for this Mac but not notarised by Apple. The first time, **right-click Aviator and choose Open**, then confirm. If macOS still refuses, open **System Settings › Privacy & Security** and click **Open Anyway**.
 
@@ -50,7 +50,7 @@ Aviator needs macOS 14 (Sonoma) or later on an Apple Silicon Mac.
 
 ## The Screen
 
-The window shows the game screen with the **function-key strip** underneath. The strip shows what each of F1–F12 does and its current setting; every button can be clicked with the mouse as well as pressed on the keyboard. Resize the window freely — the picture keeps its shape — or press **Cmd+Ctrl+F** for full screen.
+The window shows the game screen with the **function-key strip** underneath. The strip shows what each of F1–F12 does and its current setting (in yellow); every button can be clicked with the mouse as well as pressed on the keyboard. **F12** turns blue while Hi-Res is on. Resize the window freely — the picture keeps its shape — or press **Cmd+Ctrl+F** for full screen.
 
 The app opens on the runway, ready to fly. **Esc** shows the title page with a summary of the controls, and **Space** or **Return** returns to the cockpit.
 
@@ -217,7 +217,10 @@ The Merlin engine note follows the throttle, with separate BBC-style and Hi-Res 
 - The stick sensitivity is remembered by the app.
 - Display, phosphor and timing choices start fresh each time.
 
-# What’s New in v2.1
+# What’s New in v2.11
+- **Restyled function-key strip**, matching the other games in the series: red bevelled keys, the setting in yellow, and **F12** in blue while Hi-Res is on. Flying is unchanged.
+
+# What Was New in v2.1
 - **Spitfire Mk II Hi-Res Cockpit & 3D World**: graduated sky, green countryside, asphalt Runway 36, filled Lake & River, and solid 3D Acornsville and Suspension Bridge landmarks.
 - **Stable 6DOF Flight Handling**: fixed the inverted yaw rotation sign causing flat spins and stalls, smoothed cruise trim, and added high-speed control stiffening.
 - **Heading-Up Radar & NAV Aid**: heading-up rotation on both Hi-Res and BBC radars (`RWY`, `BRG`, `TWN`) plus a top-right `NAV` bearing/distance display.
