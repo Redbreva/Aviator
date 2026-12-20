@@ -76,6 +76,8 @@ cat > "$APP/Contents/Info.plist" <<PLIST
     <string>public.app-category.simulation-games</string>
     <key>NSHighResolutionCapable</key>
     <true/>
+    <key>NSHumanReadableCopyright</key>
+    <string>Fly a Spitfire Mk II over Acornsville and repel an alien invasion in Geoff Crammond's 1983 BBC Micro classic.</string>
     <key>GCSupportedGameControllers</key>
     <array>
         <dict>

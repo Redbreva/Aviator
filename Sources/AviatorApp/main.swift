@@ -97,6 +97,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         appMenu.addItem(withTitle: "Quit Aviator", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         appItem.submenu = appMenu
 
+        let gameItem = NSMenuItem()
+        main.addItem(gameItem)
+        let gameMenu = NSMenu(title: "Game")
+        gameMenu.addItem(withTitle: "Pause / Resume (F9)", action: #selector(menuPause), keyEquivalent: "p")
+        gameMenu.addItem(withTitle: "Return to Title (Esc)", action: #selector(menuTitle), keyEquivalent: "")
+        gameItem.submenu = gameMenu
+
         let viewItem = NSMenuItem()
         main.addItem(viewItem)
         let viewMenu = NSMenu(title: "View")
@@ -117,6 +124,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         UserDefaults.standard.set(session.stickSensitivity.rawValue, forKey: "stickSensitivity")
     }
 
+    @objc func menuPause() { session.functionKey(9) }
+    @objc func menuTitle() { if session.screen != .title { session.escape() } }
     @objc func menuDisplay() { session.functionKey(12) }
     @objc func menuPhosphor() { session.cyclePhosphor() }
     @objc func menuFullScreen() { window.toggleFullScreen(nil) }
