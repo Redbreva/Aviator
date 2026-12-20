@@ -1,5 +1,6 @@
 import AppKit
 import AviatorCore
+import BBCController
 import CoreHaptics
 import GameController
 
@@ -21,6 +22,10 @@ final class Input {
     private var pressed: [UInt16] = []
     private(set) var shift = false
     var useController = true
+
+    let controllerMonitor = BBCControllerMonitor()
+    var hasController: Bool { controllerMonitor.hasController }
+    var controllerBattery: BBCControllerBattery? { controllerMonitor.battery }
 
     // Controller state
     private var prevConnected = false
@@ -57,13 +62,8 @@ final class Input {
     // MARK: Controller
 
     private func currentController() -> GCController? {
-        if !discoveryStarted {
-            discoveryStarted = true
-            GCController.shouldMonitorBackgroundEvents = true
-            GCController.startWirelessControllerDiscovery(completionHandler: nil)
-        }
-        if let c = GCController.current, c.extendedGamepad != nil { return c }
-        return GCController.controllers().first { $0.extendedGamepad != nil }
+        controllerMonitor.refreshController()
+        return controllerMonitor.controller
     }
 
     struct Pad {

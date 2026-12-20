@@ -10,6 +10,9 @@ let package = Package(
         .library(name: "AviatorCore", targets: ["AviatorCore"]),
         .executable(name: "AviatorApp", targets: ["AviatorApp"])
     ],
+    dependencies: [
+        .package(url: "https://github.com/Redbreva/BBCGameKit.git", from: "1.0.1"),
+    ],
     targets: [
         .target(
             name: "AviatorCore",
@@ -17,7 +20,10 @@ let package = Package(
         ),
         .executableTarget(
             name: "AviatorApp",
-            dependencies: ["AviatorCore"],
+            dependencies: [
+                "AviatorCore",
+                .product(name: "BBCController", package: "BBCGameKit"),
+            ],
             path: "Sources/AviatorApp",
             linkerSettings: [
                 .linkedFramework("AppKit"),

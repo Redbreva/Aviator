@@ -153,7 +153,7 @@ enum KeyStrip {
             ("F4", "F", ["Flaps", f.flapsStatus == 1 ? "DOWN" : "UP"]),
             ("F5", "B", ["Brakes", f.brakesStatus == 1 ? "ON" : "OFF"]),
             ("F6", "RET", ["Fire Guns", ".303 Cal"]),
-            ("F7", "", ["Controls", session.useController ? "JOY" : "KEYS"]),
+            ("F7", "", ["Controls", session.useController ? "JOYSTICK" : "KEYS"]),
             ("F8", "", ["The Theme", "Defense"]),
             ("F9", "P", ["Pause", "Flight"]),
             ("F10", "R", ["Restart", "Mission"]),

@@ -1,5 +1,6 @@
 import AppKit
 import AviatorCore
+import BBCController
 import QuartzCore
 
 /// The game view: draws the frame and passes keys and the mouse on.
@@ -44,6 +45,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     let screen = Screen()
     let input = Input()
     let audio = Audio()
+    lazy var controllerSession = BBCControllerSession(monitor: input.controllerMonitor, allowedModes: [.keys, .joystick])
     private var displayLink: CADisplayLink?
     private var lastTime: CFTimeInterval = 0
     private var accumulator = 0.0
@@ -52,6 +54,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         buildMenu()
         if let saved = UserDefaults.standard.string(forKey: "stickSensitivity"),
            let level = StickSensitivity(rawValue: saved) { session.stickSensitivity = level }
+        session.useController = controllerSession.isJoystickActive
         let size = NSSize(width: 1024, height: 832)
         window = NSWindow(contentRect: NSRect(origin: .zero, size: size), styleMask: [.titled, .closable, .miniaturizable, .resizable],
                           backing: .buffered, defer: false)
@@ -127,9 +130,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         if h != screen.hover { screen.hover = h; view.needsDisplay = true }
     }
 
+    func handleFunctionKey(_ f: Int) {
+        if f == 7 {
+            if !input.hasController {
+                session.useController = false
+                session.showMessage("NO CONTROLLER CONNECTED - USING KEYS", 2.5)
+                return
+            }
+            controllerSession.cycleMode()
+            session.useController = controllerSession.isJoystickActive
+            session.showMessage("CONTROLS: \(controllerSession.statusText(showNoController: false))", 2.5)
+            return
+        }
+        if f == 9 {
+            controllerSession.clearPauseBanner()
+        }
+        session.functionKey(f)
+    }
+
     func mouseDown(_ p: CGPoint) {
         guard session.showKeyStrip, let i = KeyStrip.button(at: p, strip: strip) else { return }
-        session.functionKey(i + 1)
+        handleFunctionKey(i + 1)
     }
 
     // MARK: Frame loop
@@ -155,6 +176,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     /// One game frame: keys, controller, the simulation, then sounds and rumble.
     func step(_ dt: Double) {
         audio.updateCooldowns(dt)
+        let ctrlTick = controllerSession.tick(
+            dt: dt,
+            isPlaying: session.screen == .flight && !session.paused,
+            isPaused: session.paused,
+            allowBatteryPopup: session.screen == .flight
+        )
+        if ctrlTick.shouldAutoPause {
+            session.paused = true
+            session.useController = false
+            session.showMessage("CONTROLLER DISCONNECTED - PAUSED (KEYS ACTIVE)", 4.5)
+        }
+        if ctrlTick.didReconnect {
+            session.useController = true
+            session.showMessage("CONTROLLER RECONNECTED - JOYSTICK READY", 3.5)
+        }
+        if controllerSession.showLowBatteryBanner && session.bannerMessage.isEmpty {
+            session.showMessage("CONTROLLER BATTERY LOW (\(controllerSession.lowBatteryToastPercent)%)", 4.5)
+        }
         input.useController = session.useController
         input.sensitivity = session.stickSensitivity
 
@@ -163,13 +202,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         var restarted = false
         for k in presses {
             if k == Input.K.escape { session.escape() }
-            if k == Input.K.space || k == Input.K.ret || k == Input.K.enter { restarted = session.continueKey() || restarted }
+            if k == Input.K.space || k == Input.K.ret || k == Input.K.enter {
+                if session.paused { controllerSession.clearPauseBanner() }
+                restarted = session.continueKey() || restarted
+            }
             if k == Input.K.o || (k == 111 && input.shift) { session.cyclePhosphor(); continue }
             if k == 98 && input.shift { changeSensitivity(); continue }   // Shift+F7
-            if let f = Input.K.fKeys[k] { session.functionKey(f) }
+            if let f = Input.K.fKeys[k] { handleFunctionKey(f) }
         }
 
         var (controls, hotplug) = input.poll(keyPresses: presses)
+        if controls.pauseToggle && session.paused {
+            controllerSession.clearPauseBanner()
+        }
         // The Space that restarts a flight should not also fire the guns (which, parked on
         // the runway, would start The Theme).
         if restarted { controls.fireGuns = false }
