@@ -23,6 +23,7 @@ let package = Package(
             dependencies: [
                 "AviatorCore",
                 .product(name: "BBCController", package: "BBCGameKit"),
+                .product(name: "BBCIconMask", package: "BBCGameKit"),
             ],
             path: "Sources/AviatorApp",
             linkerSettings: [
