@@ -145,160 +145,73 @@ enum Snapshot {
     }
 }
 
-/// Draws the app icon (`AviatorApp --icon <file.png>`): a lightly polished banked artificial horizon and wings.
+/// Draws the app icon (`AviatorApp --icon <file.png>`): a banked artificial horizon let into a cockpit panel.
 enum IconRenderer {
     static func write(to path: String) {
         let cs = CGColorSpace(name: CGColorSpace.sRGB)!
-        BBCIconMask.render(
-            to: URL(fileURLWithPath: path),
-            backgroundColor: Painter.color(14, 16, 22)
-        ) { ctx, bg in
-            let size = CGFloat(BBCIconMask.canvasSize)
-
-            // 1. Subtle brushed cockpit panel radial gradient
-            let panelColors = [
-                Painter.color(30, 35, 48),
-                Painter.color(16, 19, 27),
-                Painter.color(9, 11, 16),
-            ] as CFArray
-            if let pg = CGGradient(colorsSpace: cs, colors: panelColors, locations: [0.0, 0.62, 1.0]) {
-                ctx.drawRadialGradient(
-                    pg,
-                    startCenter: CGPoint(x: size * 0.5, y: size * 0.54),
-                    startRadius: 20,
-                    endCenter: CGPoint(x: size * 0.5, y: size * 0.5),
-                    endRadius: bg.width * 0.72,
-                    options: [.drawsBeforeStartLocation, .drawsAfterEndLocation]
-                )
+        BBCIconMask.render(to: URL(fileURLWithPath: path), backgroundColor: Painter.color(60, 66, 80)) { ctx, bg in
+            func sq(_ i: CGFloat) -> CGPath {
+                CGPath(roundedRect: bg.insetBy(dx: i, dy: i), cornerWidth: BBCIconMask.standardCornerRadius - i,
+                       cornerHeight: BBCIconMask.standardCornerRadius - i, transform: nil)
             }
-
-            // 4 subtle corner instrument screws
-            let screwOff: CGFloat = 104
-            let screwCenters = [
-                CGPoint(x: bg.minX + screwOff, y: bg.minY + screwOff),
-                CGPoint(x: bg.maxX - screwOff, y: bg.minY + screwOff),
-                CGPoint(x: bg.minX + screwOff, y: bg.maxY - screwOff),
-                CGPoint(x: bg.maxX - screwOff, y: bg.maxY - screwOff),
-            ]
-            for sc in screwCenters {
-                let sr: CGFloat = 17
-                ctx.setFillColor(Painter.color(6, 7, 10, 0.8))
-                ctx.fillEllipse(in: CGRect(x: sc.x - sr - 2, y: sc.y - sr - 2, width: (sr + 2) * 2, height: (sr + 2) * 2))
-                let scColors = [Painter.color(92, 98, 112), Painter.color(36, 40, 50)] as CFArray
-                if let sg = CGGradient(colorsSpace: cs, colors: scColors, locations: [0.0, 1.0]) {
-                    ctx.saveGState()
-                    ctx.addEllipse(in: CGRect(x: sc.x - sr, y: sc.y - sr, width: sr * 2, height: sr * 2))
-                    ctx.clip()
-                    ctx.drawLinearGradient(sg, start: CGPoint(x: sc.x - sr, y: sc.y + sr), end: CGPoint(x: sc.x + sr, y: sc.y - sr), options: [])
-                    ctx.restoreGState()
-                }
-                ctx.setStrokeColor(Painter.color(18, 20, 26, 0.85))
-                ctx.setLineWidth(3.5)
-                ctx.move(to: CGPoint(x: sc.x - 9, y: sc.y - 6))
-                ctx.addLine(to: CGPoint(x: sc.x + 9, y: sc.y + 6))
-                ctx.strokePath()
+            func grad(_ c: [CGColor], _ l: [CGFloat]) -> CGGradient { CGGradient(colorsSpace: cs, colors: c as CFArray, locations: l)! }
+            let both: CGGradientDrawingOptions = [.drawsBeforeStartLocation, .drawsAfterEndLocation]
+            func ring(_ outer: CGPath, _ inner: CGPath, _ g: CGGradient, _ a: CGPoint, _ b: CGPoint) {
+                ctx.saveGState(); ctx.addPath(outer); ctx.addPath(inner); ctx.clip(using: .evenOdd); ctx.drawLinearGradient(g, start: a, end: b, options: both); ctx.restoreGState()
             }
-
-            // 2. Banked Artificial Horizon dial with smooth sky/earth gradients
-            let c = CGPoint(x: size / 2, y: size / 2 + 20)
-            let r: CGFloat = 300
-            let dialRect = CGRect(x: c.x - r, y: c.y - r, width: 2 * r, height: 2 * r)
-
-            ctx.saveGState()
-            ctx.addEllipse(in: dialRect)
-            ctx.clip()
-
-            ctx.saveGState()
-            ctx.translateBy(x: c.x, y: c.y)
-            ctx.rotate(by: -0.32)
-
-            let skyColors = [Painter.color(78, 162, 238), Painter.color(36, 118, 214), Painter.color(20, 74, 152)] as CFArray
-            if let skyG = CGGradient(colorsSpace: cs, colors: skyColors, locations: [0.0, 0.45, 1.0]) {
-                ctx.saveGState()
-                ctx.clip(to: CGRect(x: -2 * r, y: 0, width: 4 * r, height: 2 * r))
-                ctx.drawLinearGradient(skyG, start: CGPoint(x: 0, y: 0), end: CGPoint(x: 0, y: r * 1.15), options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
+            func innerShadow(_ p: CGPath, _ blur: CGFloat, _ alpha: CGFloat, _ dy: CGFloat) {
+                ctx.saveGState(); ctx.addPath(p); ctx.clip()
+                ctx.setShadow(offset: CGSize(width: 0, height: dy), blur: blur, color: Painter.color(0, 0, 0, alpha))
+                ctx.addRect(bg.insetBy(dx: -300, dy: -300)); ctx.addPath(p); ctx.setFillColor(Painter.color(0, 0, 0)); ctx.fillPath(using: .evenOdd); ctx.restoreGState()
+            }
+            func horizon(_ clip: CGPath, _ c: CGPoint, _ r: CGFloat, _ k: CGFloat) {
+                ctx.saveGState(); ctx.addPath(clip); ctx.clip()
+                ctx.translateBy(x: c.x, y: c.y); ctx.saveGState(); ctx.rotate(by: -0.32)
+                ctx.saveGState(); ctx.clip(to: CGRect(x: -900, y: 0, width: 1800, height: 900))
+                ctx.drawLinearGradient(grad([Painter.color(128, 200, 252), Painter.color(52, 140, 232), Painter.color(24, 86, 176)], [0, 0.45, 1]), start: .zero, end: CGPoint(x: 0, y: r * 1.3), options: both); ctx.restoreGState()
+                ctx.saveGState(); ctx.clip(to: CGRect(x: -900, y: -900, width: 1800, height: 900))
+                ctx.drawLinearGradient(grad([Painter.color(166, 108, 54), Painter.color(98, 60, 28)], [0, 1]), start: .zero, end: CGPoint(x: 0, y: -r * 1.3), options: both); ctx.restoreGState()
+                ctx.setStrokeColor(Painter.color(250, 252, 255)); ctx.setLineWidth(11 * k)
+                ctx.move(to: CGPoint(x: -900, y: 0)); ctx.addLine(to: CGPoint(x: 900, y: 0)); ctx.strokePath()
+                ctx.setLineWidth(7 * k); ctx.setLineCap(.round)
+                for i in [-2.0, -1.0, 1.0, 2.0] { let y = CGFloat(i) * 74 * k, h: CGFloat = (abs(i) == 1 ? 92 : 56) * k
+                    ctx.move(to: CGPoint(x: -h, y: y)); ctx.addLine(to: CGPoint(x: h, y: y)); ctx.strokePath() }
+                // the bank pointer turns with the horizon
+                ctx.setFillColor(Painter.color(250, 252, 255)); ctx.move(to: CGPoint(x: 0, y: r - 40 * k)); ctx.addLine(to: CGPoint(x: -19 * k, y: r - 74 * k)); ctx.addLine(to: CGPoint(x: 19 * k, y: r - 74 * k)); ctx.fillPath()
                 ctx.restoreGState()
-            } else {
-                ctx.setFillColor(Painter.color(40, 110, 200))
-                ctx.fill(CGRect(x: -2 * r, y: 0, width: 4 * r, height: 2 * r))
-            }
-
-            let earthColors = [Painter.color(138, 88, 42), Painter.color(86, 52, 24)] as CFArray
-            if let earthG = CGGradient(colorsSpace: cs, colors: earthColors, locations: [0.0, 1.0]) {
-                ctx.saveGState()
-                ctx.clip(to: CGRect(x: -2 * r, y: -2 * r, width: 4 * r, height: 2 * r))
-                ctx.drawLinearGradient(earthG, start: CGPoint(x: 0, y: 0), end: CGPoint(x: 0, y: -r * 1.15), options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
+                // the bank scale stays with the case
+                ctx.setStrokeColor(Painter.color(250, 252, 255))
+                for d in [-60.0, -45, -30, -20, -10, 0, 10, 20, 30, 45, 60] { let big = Int(d) % 30 == 0, a = CGFloat(90 - d) * .pi / 180, l: CGFloat = (big ? 30 : 18) * k
+                    ctx.setLineWidth((big ? 8 : 5) * k); ctx.move(to: CGPoint(x: cos(a) * (r - 6 * k), y: sin(a) * (r - 6 * k))); ctx.addLine(to: CGPoint(x: cos(a) * (r - 6 * k - l), y: sin(a) * (r - 6 * k - l))); ctx.strokePath() }
                 ctx.restoreGState()
-            } else {
-                ctx.setFillColor(Painter.color(120, 80, 40))
-                ctx.fill(CGRect(x: -2 * r, y: -2 * r, width: 4 * r, height: 2 * r))
             }
-
-            ctx.setStrokeColor(Painter.color(248, 250, 255))
-            ctx.setLineWidth(10)
-            ctx.move(to: CGPoint(x: -2 * r, y: 0)); ctx.addLine(to: CGPoint(x: 2 * r, y: 0)); ctx.strokePath()
-            ctx.setLineWidth(6)
-            for k in [-2.0, -1.0, 1.0, 2.0] {
-                let y = CGFloat(k) * 70, half: CGFloat = k.magnitude == 1 ? 90 : 55
-                ctx.move(to: CGPoint(x: -half, y: y)); ctx.addLine(to: CGPoint(x: half, y: y)); ctx.strokePath()
+            func wings(_ c: CGPoint, _ k: CGFloat) {
+                ctx.saveGState(); ctx.setShadow(offset: CGSize(width: 0, height: -6), blur: 14, color: Painter.color(0, 0, 0, 0.6)); ctx.beginTransparencyLayer(auxiliaryInfo: nil)
+                ctx.setLineCap(.round); ctx.setLineJoin(.round)
+                for (w, cc) in [(CGFloat(34), Painter.color(120, 84, 0)), (26, Painter.color(255, 214, 24))] { ctx.setStrokeColor(cc); ctx.setLineWidth(w * k)
+                    for s in [CGFloat(-1), 1] { ctx.move(to: CGPoint(x: c.x + s * 200 * k, y: c.y)); ctx.addLine(to: CGPoint(x: c.x + s * 78 * k, y: c.y)); ctx.addLine(to: CGPoint(x: c.x + s * 50 * k, y: c.y - 34 * k)); ctx.strokePath() }
+                    ctx.setFillColor(cc); let q = (w + 16) * k / 2; ctx.fillEllipse(in: CGRect(x: c.x - q, y: c.y - q, width: 2 * q, height: 2 * q)) }
+                ctx.endTransparencyLayer(); ctx.restoreGState()
             }
-            ctx.restoreGState()
-
-            // Subtle inner recessed shadow inside bezel
-            let innerVig = [
-                Painter.color(0, 0, 0, 0.0),
-                Painter.color(0, 0, 0, 0.36),
-            ] as CFArray
-            if let ivg = CGGradient(colorsSpace: cs, colors: innerVig, locations: [0.76, 1.0]) {
-                ctx.drawRadialGradient(ivg, startCenter: c, startRadius: r * 0.65, endCenter: c, endRadius: r, options: [.drawsAfterEndLocation])
+            func gloss(_ p: CGPath, _ a: CGFloat) {
+                ctx.saveGState(); ctx.addPath(p); ctx.clip(); ctx.addEllipse(in: CGRect(x: -120, y: 560, width: 1130, height: 700)); ctx.clip()
+                ctx.drawLinearGradient(grad([Painter.color(255, 255, 255, a), Painter.color(255, 255, 255, 0.02)], [0, 1]), start: CGPoint(x: 400, y: 924), end: CGPoint(x: 470, y: 560), options: both); ctx.restoreGState()
             }
+            let steel = grad([Painter.color(236, 240, 247), Painter.color(150, 158, 174), Painter.color(92, 100, 116), Painter.color(176, 184, 198)], [0, 0.42, 0.7, 1])
+            let steelR = grad([Painter.color(70, 76, 90), Painter.color(150, 158, 172), Painter.color(232, 236, 244)], [0, 0.5, 1])
+            let T = CGPoint(x: 330, y: 924), B = CGPoint(x: 694, y: 100)
 
-            // Gentle top-left glass specular sheen arc
-            ctx.saveGState()
-            let sheenColors = [
-                Painter.color(255, 255, 255, 0.24),
-                Painter.color(255, 255, 255, 0.0),
-            ] as CFArray
-            if let shg = CGGradient(colorsSpace: cs, colors: sheenColors, locations: [0.0, 1.0]) {
-                ctx.addEllipse(in: CGRect(x: c.x - r * 0.88, y: c.y + r * 0.08, width: r * 1.65, height: r * 0.92))
-                ctx.clip()
-                ctx.drawLinearGradient(shg, start: CGPoint(x: c.x - r * 0.35, y: c.y + r), end: CGPoint(x: c.x, y: c.y + r * 0.08), options: [])
-            }
-            ctx.restoreGState()
-            ctx.restoreGState()
-
-            // 3. Brushed metallic outer bezel ring + crisp inner highlight
-            ctx.saveGState()
-            ctx.setShadow(offset: CGSize(width: 0, height: -6), blur: 16, color: Painter.color(0, 0, 0, 0.55))
-            ctx.setStrokeColor(Painter.color(206, 212, 224))
-            ctx.setLineWidth(20)
-            ctx.strokeEllipse(in: dialRect)
-            ctx.restoreGState()
-
-            ctx.setStrokeColor(Painter.color(248, 250, 255, 0.68))
-            ctx.setLineWidth(4)
-            ctx.strokeEllipse(in: dialRect.insetBy(dx: 7, dy: 7))
-            ctx.setStrokeColor(Painter.color(70, 76, 90, 0.72))
-            ctx.setLineWidth(3)
-            ctx.strokeEllipse(in: dialRect.insetBy(dx: -10, dy: -10))
-
-            // 4. Crisp fixed yellow aircraft symbol
-            ctx.saveGState()
-            ctx.setShadow(offset: CGSize(width: 0, height: -3), blur: 8, color: Painter.color(0, 0, 0, 0.55))
-            ctx.setStrokeColor(Painter.color(255, 240, 42))
-            ctx.setLineWidth(26)
-            ctx.setLineCap(.round)
-            ctx.move(to: CGPoint(x: c.x - 190, y: c.y)); ctx.addLine(to: CGPoint(x: c.x - 60, y: c.y)); ctx.strokePath()
-            ctx.move(to: CGPoint(x: c.x + 60, y: c.y)); ctx.addLine(to: CGPoint(x: c.x + 190, y: c.y)); ctx.strokePath()
-            ctx.setFillColor(Painter.color(255, 240, 42))
-            ctx.fillEllipse(in: CGRect(x: c.x - 22, y: c.y - 22, width: 44, height: 44))
-            ctx.restoreGState()
-
-            // 5. Rounded BBC red key accent bar
-            let barRect = CGRect(x: bg.minX + 120, y: bg.minY + 70, width: bg.width - 240, height: 26)
-            ctx.addPath(CGPath(roundedRect: barRect, cornerWidth: 13, cornerHeight: 13, transform: nil))
-            ctx.setFillColor(Painter.color(218, 70, 68))
-            ctx.fillPath()
+            // a round dial let into a grey cockpit panel that is lit like the squircle itself
+            ctx.saveGState(); ctx.addPath(sq(0)); ctx.clip(); ctx.drawLinearGradient(grad([Painter.color(126, 136, 154), Painter.color(84, 92, 110), Painter.color(54, 60, 76)], [0, 0.5, 1]), start: T, end: B, options: both); ctx.restoreGState()
+            ring(sq(0), sq(7), grad([Painter.color(200, 208, 222), Painter.color(96, 104, 122), Painter.color(40, 44, 56)], [0, 0.5, 1]), T, B)
+            let c = CGPoint(x: 512, y: 512); func circ(_ r: CGFloat) -> CGPath { CGPath(ellipseIn: CGRect(x: c.x - r, y: c.y - r, width: 2 * r, height: 2 * r), transform: nil) }
+            for (sx, sy) in [(CGFloat(-1), CGFloat(-1)), (1, -1), (-1, 1), (1, 1)] { let p = CGPoint(x: c.x + sx * 303, y: c.y + sy * 303), q = CGRect(x: p.x - 21, y: p.y - 21, width: 42, height: 42)
+                ring(CGPath(ellipseIn: q.insetBy(dx: -5, dy: -5), transform: nil), CGPath(ellipseIn: q, transform: nil), steelR, CGPoint(x: p.x, y: p.y + 26), CGPoint(x: p.x, y: p.y - 26))
+                ctx.saveGState(); ctx.addEllipse(in: q); ctx.clip(); ctx.drawLinearGradient(steel, start: CGPoint(x: p.x - 14, y: p.y + 21), end: CGPoint(x: p.x + 14, y: p.y - 21), options: both); ctx.restoreGState()
+                ctx.setStrokeColor(Painter.color(40, 44, 54)); ctx.setLineWidth(6); ctx.setLineCap(.round); ctx.move(to: CGPoint(x: p.x - 11, y: p.y - 8 * sx * sy)); ctx.addLine(to: CGPoint(x: p.x + 11, y: p.y + 8 * sx * sy)); ctx.strokePath() }
+            ctx.saveGState(); ctx.setShadow(offset: CGSize(width: 0, height: -10), blur: 26, color: Painter.color(0, 0, 0, 0.6)); ctx.addPath(circ(372)); ctx.setFillColor(Painter.color(90, 98, 114)); ctx.fillPath(); ctx.restoreGState()
+            ring(circ(372), circ(342), steel, T, B); ring(circ(342), circ(330), steelR, T, B)
+            horizon(circ(330), c, 326, 1.07); innerShadow(circ(330), 40, 0.75, -12); wings(c, 1.1); gloss(circ(330), 0.24)
         }
     }
 }
