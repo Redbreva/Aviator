@@ -168,7 +168,7 @@ The pitch keys follow flight-sim convention: like a real control column, pushing
 
 ## Xbox and PlayStation Controllers
 
-Connect a DualSense or Xbox controller by Bluetooth or USB before or during play; a banner confirms it. Use **F7** to turn controller input on or off. If a controller disconnects mid-flight, keyboard control remains available immediately so you never lose control of the aircraft.
+Connect a DualSense or Xbox controller by Bluetooth or USB before or during play; a banner confirms it. Use **F7** to turn controller input on or off. If a controller disconnects mid-flight, the game pauses and switches to the keyboard; press **P** to carry on.
 
 | Control | Action |
 |---|---|

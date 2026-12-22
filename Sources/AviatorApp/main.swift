@@ -54,6 +54,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         buildMenu()
         if let saved = UserDefaults.standard.string(forKey: "stickSensitivity"),
            let level = StickSensitivity(rawValue: saved) { session.stickSensitivity = level }
+        // A connected controller is used from the start, unless F7 last chose the keyboard
+        UserDefaults.standard.register(defaults: ["controlMode": "joystick"])
         session.useController = controllerSession.isJoystickActive
         let size = NSSize(width: 1024, height: 832)
         window = NSWindow(contentRect: NSRect(origin: .zero, size: size), styleMask: [.titled, .closable, .miniaturizable, .resizable],
