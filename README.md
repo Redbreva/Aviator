@@ -1,4 +1,4 @@
-# Aviator (macOS Native Edition) — v2.12
+# Aviator (macOS Native Edition) — v2.13
 
 A standalone, native macOS recreation of **Geoff Crammond's 1983 BBC Micro flight simulator *Aviator*** (Acornsoft), built in Swift with **AppKit**, **AVFoundation**, **GameController** and **CoreHaptics** — zero external dependencies, a 2.2 MB app.
 
@@ -28,7 +28,8 @@ The game logic is a reconstruction based on Mark Moxon's fully documented disass
 
 | Release | What | Files |
 |---|---|---|
-| **v2.12** | Controller pause and a new icon (this code) | `Aviator-v2.12-macOS-arm64.dmg` / `.zip` |
+| **v2.13** | Standard window and a remembered display (this code) | `Aviator-v2.13-macOS-arm64.dmg` / `.zip` |
+| **v2.12** | Controller pause and a new icon | `Aviator-v2.12-macOS-arm64.dmg` / `.zip` |
 | **v2.11** | Restyled function-key strip | `Aviator-v2.11-macOS-arm64.dmg` / `.zip` |
 | **v2.1** | Hi-Res Spitfire cockpit and 3D world | `Aviator-v2.1-macOS-arm64.dmg` / `.zip` |
 | **v2.0** | Previous Swift release | `Aviator-v2.0-macOS-arm64.dmg` / `.zip` |
@@ -36,7 +37,15 @@ The game logic is a reconstruction based on Mark Moxon's fully documented disass
 
 Both are on the [Releases](../../releases) page. The app is ad hoc signed, not notarised: the first time, right-click **Aviator.app** and choose **Open** (or allow it in **System Settings › Privacy & Security**).
 
-## What's New in v2.12
+## What's New in v2.13
+
+- **The window matches the other games in the series**: it opens at the same size, larger on a big screen, keeps its shape and stops shrinking at 640 × 520.
+- **The game remembers your display**: it starts in the BBC picture the first time, then in whichever you last chose with `F12`.
+- **Black bars** beside the picture in full screen, in place of dark grey ones.
+
+Flying is unchanged.
+
+## What Was New in v2.12
 
 - **Losing the controller pauses the flight**, and a message says when it has reconnected; `P` carries on.
 - **Low-battery warning** for the controller.
@@ -128,7 +137,7 @@ It is built from `docs/guide/Aviator_UserGuide.md` by `python3 docs/guide/build_
 open ~/Developer/Builds/Aviator/Aviator.app
 ```
 
-Everything is built outside the repository, in `~/Developer/Builds/Aviator/` (set `AVIATOR_BUILD_DIR` to change it), so nothing is built inside iCloud Drive. `./package_release.sh 2.12` builds the release `.dmg` and `.zip` in `dist/` there. `AviatorApp --snapshot <dir>` renders the gallery screenshots above, and `AviatorApp --trace` prints the scripted flight used to check the Swift version against Rust.
+Everything is built outside the repository, in `~/Developer/Builds/Aviator/` (set `AVIATOR_BUILD_DIR` to change it), so nothing is built inside iCloud Drive. `./package_release.sh 2.13` builds the release `.dmg` and `.zip` in `dist/` there. `AviatorApp --snapshot <dir>` renders the gallery screenshots above, and `AviatorApp --trace` prints the scripted flight used to check the Swift version against Rust.
 
 The v1.0 Python and Rust source is kept at the [`v1.0`](../../tree/v1.0) tag.
 

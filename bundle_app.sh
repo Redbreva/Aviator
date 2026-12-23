@@ -22,7 +22,7 @@ if [[ ! -x "$BIN_PATH" ]]; then
 fi
 
 APP_NAME="Aviator.app"
-VERSION="2.12.0"
+VERSION="2.13.0"
 BUILD_NUM="4"
 
 WORK="$(mktemp -d)"

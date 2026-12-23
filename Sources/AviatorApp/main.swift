@@ -55,6 +55,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         buildMenu()
         if let saved = UserDefaults.standard.string(forKey: "stickSensitivity"),
            let level = StickSensitivity(rawValue: saved) { session.stickSensitivity = level }
+        // Classic the first time the game is run, then the display last chosen with F12
+        session.hiresMode = UserDefaults.standard.bool(forKey: "hiresMode")
+        audio.setHires(session.hiresMode)
         // A connected controller is used from the start, unless F7 last chose the keyboard
         UserDefaults.standard.register(defaults: ["controlMode": "joystick"])
         session.useController = controllerSession.isJoystickActive
@@ -233,7 +236,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             case .scoreChime: audio.play("score")
             case .engine(let band): audio.setEngine(band: band)
             case .engineStop: audio.stopEngine()
-            case .hiresChanged(let on): audio.setHires(on)
+            case .hiresChanged(let on):
+                audio.setHires(on)
+                UserDefaults.standard.set(on, forKey: "hiresMode")
             case .rumble(let lo, let hi, let ms): input.rumble(low: lo, high: hi, ms: ms)
             }
         }

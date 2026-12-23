@@ -1,6 +1,6 @@
 ---
 title: Aviator
-subtitle: macOS Native Edition — Version 2.12
+subtitle: macOS Native Edition — Version 2.13
 cover: ../03_hires_climb.png
 cover_alt: Climbing out over the suspension bridge in Hi-Res mode
 palette: 1F3B5C 3C6E9F E4EDF6
@@ -197,7 +197,7 @@ The controller rumbles when the guns fire, on touchdown, when stalling, and when
 
 ## BBC Mode 5 and Hi-Res
 
-**F12** switches between the two displays during play:
+**F12** switches between the two displays during play. The first time you play, the game starts in the BBC picture; after that it starts in whichever you used last:
 
 - **BBC Mode 5** reproduces the original 160 × 256 screen: wireframe canopy view above and the original dashboard below, drawn with CRT scanlines. Press **O** to cycle **Classic**, **Green** (P31 monitor), and **Amber** phosphor colours.
 - **Hi-Res** redraws everything at 1024 × 768 inside a Spitfire Mk II cockpit with round dials, a rolling sky/earth artificial horizon, graduated sky, countryside terrain, tarmac runway, solid 3D Acornsville and Suspension Bridge, filled Lake & River, top-right `NAV` aid, and a heading-up radar scope.
