@@ -1,6 +1,6 @@
-# Aviator (macOS Native Edition) — v2.11
+# Aviator (macOS Native Edition) — v2.12
 
-A standalone, native macOS recreation of **Geoff Crammond's 1983 BBC Micro flight simulator *Aviator*** (Acornsoft), built in Swift with **AppKit**, **AVFoundation**, **GameController** and **CoreHaptics** — zero external dependencies, an 868 KB app.
+A standalone, native macOS recreation of **Geoff Crammond's 1983 BBC Micro flight simulator *Aviator*** (Acornsoft), built in Swift with **AppKit**, **AVFoundation**, **GameController** and **CoreHaptics** — zero external dependencies, a 2.2 MB app.
 
 Fly a Supermarine Spitfire Mk II from Runway 36 over Acornsville, the lake, the river and the suspension bridge, score skill points for low flying, and take on **The Theme** — the alien invasion hidden in the original. Play in an authentic **BBC Mode 5** split screen with CRT scanlines and classic, green or amber phosphor, or switch to a **Hi-Res vector cockpit** at any time with `F12`.
 
@@ -28,14 +28,22 @@ The game logic is a reconstruction based on Mark Moxon's fully documented disass
 
 | Release | What | Files |
 |---|---|---|
-| **v2.11** | Restyled function-key strip (this code) | `Aviator-v2.11-macOS-arm64.dmg` / `.zip` |
+| **v2.12** | Controller pause and a new icon (this code) | `Aviator-v2.12-macOS-arm64.dmg` / `.zip` |
+| **v2.11** | Restyled function-key strip | `Aviator-v2.11-macOS-arm64.dmg` / `.zip` |
 | **v2.1** | Hi-Res Spitfire cockpit and 3D world | `Aviator-v2.1-macOS-arm64.dmg` / `.zip` |
 | **v2.0** | Previous Swift release | `Aviator-v2.0-macOS-arm64.dmg` / `.zip` |
 | **v1.0** | The earlier Python and Rust versions | `Aviator-v1.0-Python.zip`, `Aviator-v1.0-Rust-macOS-arm64.zip` |
 
 Both are on the [Releases](../../releases) page. The app is ad hoc signed, not notarised: the first time, right-click **Aviator.app** and choose **Open** (or allow it in **System Settings › Privacy & Security**).
 
-## What's New in v2.11
+## What's New in v2.12
+
+- **Losing the controller pauses the flight**, and a message says when it has reconnected; `P` carries on.
+- **Low-battery warning** for the controller.
+- **A Game menu** with Pause / Resume (`Cmd+P`) and Return to Title.
+- **New app icon**, keeping the horizon dial.
+
+## What Was New in v2.11
 
 - **Restyled function-key strip**, to match the other games in the series (Manic Miner, Sentinel): red bevelled keys with rounded corners on a dark bar, the key name in cream, its title in white and its setting in yellow. **F12** is blue while Hi-Res is on. Flying is unchanged.
 
@@ -120,7 +128,7 @@ It is built from `docs/guide/Aviator_UserGuide.md` by `python3 docs/guide/build_
 open ~/Developer/Builds/Aviator/Aviator.app
 ```
 
-Everything is built outside the repository, in `~/Developer/Builds/Aviator/` (set `AVIATOR_BUILD_DIR` to change it), so nothing is built inside iCloud Drive. `./package_release.sh 2.11` builds the release `.dmg` and `.zip` in `dist/` there. `AviatorApp --snapshot <dir>` renders the gallery screenshots above, and `AviatorApp --trace` prints the scripted flight used to check the Swift version against Rust.
+Everything is built outside the repository, in `~/Developer/Builds/Aviator/` (set `AVIATOR_BUILD_DIR` to change it), so nothing is built inside iCloud Drive. `./package_release.sh 2.12` builds the release `.dmg` and `.zip` in `dist/` there. `AviatorApp --snapshot <dir>` renders the gallery screenshots above, and `AviatorApp --trace` prints the scripted flight used to check the Swift version against Rust.
 
 The v1.0 Python and Rust source is kept at the [`v1.0`](../../tree/v1.0) tag.
 

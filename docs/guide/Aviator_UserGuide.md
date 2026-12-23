@@ -1,6 +1,6 @@
 ---
 title: Aviator
-subtitle: macOS Native Edition — Version 2.11
+subtitle: macOS Native Edition — Version 2.12
 cover: ../03_hires_climb.png
 cover_alt: Climbing out over the suspension bridge in Hi-Res mode
 palette: 1F3B5C 3C6E9F E4EDF6
