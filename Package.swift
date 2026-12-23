@@ -22,6 +22,7 @@ let package = Package(
             name: "AviatorApp",
             dependencies: [
                 "AviatorCore",
+                .product(name: "BBCAppShell", package: "BBCGameKit"),
                 .product(name: "BBCController", package: "BBCGameKit"),
                 .product(name: "BBCIconMask", package: "BBCGameKit"),
             ],

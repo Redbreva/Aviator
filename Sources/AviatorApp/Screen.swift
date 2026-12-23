@@ -29,7 +29,7 @@ final class Screen {
 
     func draw(_ session: Session, in ctx: CGContext, size: CGSize) {
         let p = Painter(ctx: ctx)
-        p.rectFilled(CGRect(origin: .zero, size: size), Painter.color(10, 11, 14))
+        p.rectFilled(CGRect(origin: .zero, size: size), Painter.color(0, 0, 0))
         let l = Screen.layout(size, showStrip: session.showKeyStrip)
         ctx.saveGState()
         ctx.clip(to: l.game)

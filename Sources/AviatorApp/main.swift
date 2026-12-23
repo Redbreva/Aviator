@@ -1,5 +1,6 @@
 import AppKit
 import AviatorCore
+import BBCAppShell
 import BBCController
 import QuartzCore
 
@@ -57,20 +58,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         // A connected controller is used from the start, unless F7 last chose the keyboard
         UserDefaults.standard.register(defaults: ["controlMode": "joystick"])
         session.useController = controllerSession.isJoystickActive
-        let size = NSSize(width: 1024, height: 832)
-        window = NSWindow(contentRect: NSRect(origin: .zero, size: size), styleMask: [.titled, .closable, .miniaturizable, .resizable],
-                          backing: .buffered, defer: false)
-        window.title = "Aviator"
-        window.collectionBehavior = [.fullScreenPrimary]
-        window.contentMinSize = NSSize(width: 512, height: 416)
-        window.contentAspectRatio = size
-        window.backgroundColor = NSColor(srgbRed: 10 / 255, green: 11 / 255, blue: 14 / 255, alpha: 1)
-        window.colorSpace = .sRGB
-        window.delegate = self
-        window.acceptsMouseMovedEvents = true
-        window.center()
+        // The collection's standard frame: a 1024 x 768 picture over the 64-high key strip
+        window = BBCAppShell.makeWindow(BBCWindowConfig(title: "Aviator"), delegate: self)
 
-        view = GameView(frame: NSRect(origin: .zero, size: size))
+        view = GameView(frame: NSRect(origin: .zero, size: window.contentLayoutRect.size))
         view.app = self
         view.autoresizingMask = [.width, .height]
         window.contentView = view
