@@ -1,8 +1,8 @@
 ---
 title: Aviator
-subtitle: macOS Native Edition — Version 2.13
+subtitle: macOS Native Edition — Version 2.14
 cover: ../03_hires_climb.png
-cover_alt: Climbing out over the suspension bridge in Hi-Res mode
+cover_alt: Climbing out in Hi-Res mode
 palette: 1F3B5C 3C6E9F E4EDF6
 ---
 
@@ -24,19 +24,22 @@ Hidden in the original was a second game. Fire your guns while parked on the run
 
 ## This Edition
 
-This macOS Native Edition is reconstructed from Mark Moxon’s documented disassembly of the original 6502 code (`aviator.bbcelite.com`), with the BBC Mode 5 dashboard decoded directly from the original cockpit data. Alongside the authentic **12.5 fps** BBC Micro mode, it adds a **Hi-Res Spitfire Mk II cockpit** with graduated sky, countryside terrain, asphalt Runway 36, solid 3D Acornsville and Suspension Bridge landmarks, heading-up radar (`RWY`, `BRG`, `TWN`), top-right `NAV` compass bearings and distances, smooth **60 fps** timing, and full game controller support with rumble and adjustable stick sensitivity.
+This macOS Native Edition is reconstructed from Mark Moxon’s documented disassembly of the original 6502 code (`aviator.bbcelite.com`), with the BBC Mode 5 dashboard decoded directly from the original cockpit data. Alongside the authentic **12.5 fps** BBC Micro mode, it adds a **Hi-Res Spitfire Mk II cockpit** with graduated sky, countryside with solid hills and trees, a smooth-banked river and lake, asphalt Runway 36, a solid 3D Acornsville and suspension bridge, heading-up radar (`RWY`, `BRG`, `TWN`), top-right `NAV` compass bearings and distances, smooth **60 fps** timing, and full game controller support with rumble and adjustable stick sensitivity.
 
 \pagebreak
 
 # Gallery
 
-| ![Title Screen](../00_title.png) | ![On Runway 36 (BBC Mode 5)](../01_bbc_runway.png) | ![On Runway 36 (Hi-Res)](../02_hires_runway.png) |
+| ![Title Page (BBC Mode 5)](../00_title.png) | ![On Runway 36 (BBC Mode 5)](../01_bbc_runway.png) | ![On Runway 36 (Hi-Res)](../02_hires_runway.png) |
 |---|---|---|
 
 | ![Climbing Out (Hi-Res)](../03_hires_climb.png) | ![Climbing Out (BBC Mode 5)](../04_bbc_climb.png) | ![Green Phosphor](../05_bbc_green.png) |
 |---|---|---|
 
 | ![Amber Phosphor](../06_bbc_amber.png) | ![The Theme: Aliens on the Radar](../07_hires_theme.png) | ![Crash](../08_crash.png) |
+|---|---|---|
+
+| ![Acornsville (Hi-Res)](../09_hires_acornsville.png) | ![The Suspension Bridge (Hi-Res)](../10_hires_bridge.png) | ![Title Page (Hi-Res)](../11_hires_title.png) |
 |---|---|---|
 
 # Playing Aviator
@@ -58,7 +61,7 @@ The BBC Mode 5 screen has the same instruments in the original layout.
 
 ## Taking Off
 
-1. You start on Runway 36, facing north, with the engine off, the brakes on, and the gear down.
+1. Press **Space** or **F1** on the title page. You start on Runway 36, facing north, with the engine off, the brakes on, and the gear down.
 2. Press **T** to start the engine and **B** to release the brakes.
 3. Hold **E** to open the throttle. Keep straight with the rudder.
 4. At about **90–100 mph** on the ASI, ease the nose up with **,** (or pull back gently on the left stick).
@@ -114,9 +117,10 @@ Press **F8** again to call The Theme off. From the moment The Theme starts, you 
 
 The window shows the game screen with the **red bevelled function-key strip** underneath. Each key displays what it does and its current setting in yellow (**F12** turns blue while Hi-Res is on); every button can be clicked with the mouse as well as pressed on the keyboard. Resize the window freely — the picture keeps its shape — or press **⌘⌃F** for full screen.
 
-The app opens on the runway, ready to fly. **Esc** shows the title page with a summary of the controls, and **Space** or **Return** returns to the cockpit.
+The app opens on the title page, over a flight that flies itself. Press **Space**, **Return** or **F1** to go to the runway (or **A / Cross** or **Menu / Options** on a controller). **F6** lists the controls and **F8** is a short briefing; the same key or **Esc** closes them. During a flight, **Esc** goes back to the title page, and **Esc** again returns to the flight you left; **Space** or **F1** starts a new one.
 
-![The title page](../00_title.png)
+| ![The title page in Hi-Res](../11_hires_title.png) | ![The controls page (F6)](../13_controls.png) |
+|---|---|
 
 \pagebreak
 
@@ -130,13 +134,15 @@ The app opens on the runway, ready to fly. **Esc** shows the title page with a s
 | F4 | Flaps up / down |
 | F5 | Brakes on / off |
 | F6 | Fire guns |
-| F7 | Turn the controller on or off |
+| F7 | Fly with the keyboard or a controller |
 | Shift+F7 | Controller stick sensitivity: Low, Medium, High |
 | F8 | Start or stop The Theme |
 | F9 | Pause / resume |
 | F10 | Restart the flight |
 | F11 | Timing: authentic 12.5 fps or smooth 60 fps |
 | F12 | Display: BBC Mode 5 or Hi-Res |
+
+On the title page **F1** starts a flight, **F6** opens the controls and **F8** the briefing. **F7**, **F11** and **F12** work as in flight, and the other keys are dimmed.
 
 The **View** menu also has the display, phosphor, stick sensitivity, and full-screen options. On a Mac keyboard the F-keys may need the **fn** key held down, unless **Use F1, F2, etc. keys as standard function keys** is turned on in **System Settings › Keyboard**.
 
@@ -200,7 +206,7 @@ The controller rumbles when the guns fire, on touchdown, when stalling, and when
 **F12** switches between the two displays during play. The first time you play, the game starts in the BBC picture; after that it starts in whichever you used last:
 
 - **BBC Mode 5** reproduces the original 160 × 256 screen: wireframe canopy view above and the original dashboard below, drawn with CRT scanlines. Press **O** to cycle **Classic**, **Green** (P31 monitor), and **Amber** phosphor colours.
-- **Hi-Res** redraws everything at 1024 × 768 inside a Spitfire Mk II cockpit with round dials, a rolling sky/earth artificial horizon, graduated sky, countryside terrain, tarmac runway, solid 3D Acornsville and Suspension Bridge, filled Lake & River, top-right `NAV` aid, and a heading-up radar scope.
+- **Hi-Res** redraws everything at 1024 × 768 inside a Spitfire Mk II cockpit with round dials, a rolling sky/earth artificial horizon, graduated sky, countryside terrain, tarmac runway, solid 3D Acornsville, suspension bridge, hills and trees, a smooth lake and river, top-right `NAV` aid, and a heading-up radar scope.
 
 | ![BBC Mode 5](../04_bbc_climb.png) | ![Green Phosphor](../05_bbc_green.png) | ![Amber Phosphor](../06_bbc_amber.png) |
 |---|---|---|
@@ -213,7 +219,7 @@ The controller rumbles when the guns fire, on touchdown, when stalling, and when
 ## Saved Records & Settings
 
 - Your best score (Station Record) is saved in `~/Library/Application Support/Aviator/aviator_records.json`.
-- Stick sensitivity is remembered between launches. Display, phosphor, and timing choices start fresh each time.
+- The display and the stick sensitivity are remembered between launches. Phosphor and timing choices start fresh each time.
 
 # Credits
 

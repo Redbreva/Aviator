@@ -155,6 +155,12 @@ public struct PixelBuffer {
 public enum Projection {
     private static let left = 1, right = 2, bottom = 4, top = 8
 
+    /// How far the world is turned for the view looked through, 65536 to a full turn. The Rust version
+    /// had left and right the wrong way round, which is kept for Trace parity.
+    public static func viewTurn(_ f: FlightModel) -> Int {
+        (f.legacyFlightModel ? [0, 49152, 16384, 32768] : [0, 16384, 49152, 32768])[f.viewDirection]
+    }
+
     private static func outcode(_ x: Double, _ y: Double, _ xmin: Double, _ ymin: Double, _ xmax: Double, _ ymax: Double) -> Int {
         var code = 0
         if x < xmin { code |= left } else if x > xmax { code |= right }
@@ -280,8 +286,7 @@ public enum Projection {
 
     /// Every world point, in the plane's frame, turned for the chosen view direction.
     public static func transformedPoints(_ f: FlightModel) -> [(Double, Double, Double)?] {
-        let viewOffsets = [0, 49152, 16384, 32768]
-        let yawOffset = viewOffsets[f.viewDirection]
+        let yawOffset = viewTurn(f)
         let world = worldPoints(legacy: f.legacyFlightModel)
         let n = WorldData.points.count
 
@@ -304,6 +309,46 @@ public enum Projection {
         return body
     }
 
+    /// One line of a tree or hill, where it stands in the world.
+    private struct Standing {
+        let line: Int, object: Int
+        let a: SIMD3<Double>, b: SIMD3<Double>
+        /// How far off the original stops drawing it
+        let reach: Double
+    }
+
+    /// Where each tree (objects 6 and 7) and hill (8 and 9) stands. The map gives eight places to each,
+    /// some of them more than once.
+    public static func places(of object: Int) -> [(x: Int, z: Int)] {
+        var all: [(x: Int, z: Int)] = []
+        for i in (object - 6) * 8 ..< (object - 5) * 8 {
+            let x = WorldData.xGroupObjectHi[i] << 8, z = WorldData.zGroupObjectHi[i] << 8
+            if !all.contains(where: { $0.x == x && $0.z == z }) { all.append((x, z)) }
+        }
+        return all
+    }
+
+    /// worldPoints puts one of each in its first place; these are the lines of them all.
+    private static let treesAndHills: [Standing] = {
+        let world = worldPoints(legacy: false)
+        var out: [Standing] = []
+        for (line, (ps, pe)) in WorldData.lines.enumerated() where line != 0 && ps > 19 {
+            let object = resolveObject(ps)
+            guard (6...9).contains(object), let a = world[ps], let b = world[pe] else { continue }
+            let all = places(of: object), reach = Double(WorldData.maxObjDistance[object] << 8)
+            for p in all {
+                let dx = p.x - all[0].x, dz = p.z - all[0].z
+                out.append(Standing(line: line, object: object, a: SIMD3(Double(a.0 + dx), Double(a.1), Double(a.2 + dz)),
+                                    b: SIMD3(Double(b.0 + dx), Double(b.1), Double(b.2 + dz)), reach: reach))
+            }
+        }
+        return out
+    }()
+
+    private static func treesAndHills(near f: FlightModel) -> [Standing] {
+        treesAndHills.filter { abs($0.a.x - Double(f.xPlane)) < $0.reach && abs($0.a.z - Double(f.zPlane)) < $0.reach }
+    }
+
     /// The wireframe lines in screen space, clipped to the view, for a camera at (cx, cy)
     /// with the given field of view scales.
     public static func wireframe(_ f: FlightModel, cx: Double, cy: Double, fovX: Double, fovY: Double,
@@ -312,6 +357,7 @@ public enum Projection {
         let zNear = 15.0
         var out: [(Double, Double, Double, Double)] = []
         for (lineId, (ps, pe)) in WorldData.lines.enumerated() where lineId != 0 {
+            if !f.legacyFlightModel && ps > 19 && (6...9).contains(resolveObject(ps)) { continue }
             guard var b0 = body[ps], var b1 = body[pe] else { continue }
             if b0.2 <= zNear && b1.2 <= zNear { continue }
             if b0.2 < zNear {
@@ -325,6 +371,12 @@ public enum Projection {
             let sx1 = cx + fovX * (b1.0 / b1.2), sy1 = cy - fovY * (b1.1 / b1.2)
             if let c = clipLine(sx0, sy0, sx1, sy1, 0, 0, xmax, ymax) { out.append(c) }
         }
+        if !f.legacyFlightModel {
+            for s in treesAndHills(near: f) {
+                if let c = projectLine3D((s.a.x, s.a.y, s.a.z), (s.b.x, s.b.y, s.b.z), flight: f, cx: cx, cy: cy, fovX: fovX, fovY: fovY,
+                                         xmax: xmax, ymax: ymax) { out.append(c) }
+            }
+        }
         return out
     }
 
@@ -337,6 +389,7 @@ public enum Projection {
         let zNear = 15.0
         var out: [(x0: Double, y0: Double, x1: Double, y1: Double, obj: Int, lineId: Int)] = []
         for (lineId, (ps, pe)) in WorldData.lines.enumerated() where lineId != 0 {
+            if !f.legacyFlightModel && ps > 19 && (6...9).contains(resolveObject(ps)) { continue }
             guard var b0 = body[ps], var b1 = body[pe] else { continue }
             if b0.2 <= zNear && b1.2 <= zNear { continue }
             if b0.2 < zNear {
@@ -353,14 +406,19 @@ public enum Projection {
                 out.append((c.0, c.1, c.2, c.3, obj, lineId))
             }
         }
+        if !f.legacyFlightModel {
+            for s in treesAndHills(near: f) {
+                if let c = projectLine3D((s.a.x, s.a.y, s.a.z), (s.b.x, s.b.y, s.b.z), flight: f, cx: cx, cy: cy, fovX: fovX, fovY: fovY,
+                                         xmax: xmax, ymax: ymax) { out.append((c.0, c.1, c.2, c.3, s.object, s.line)) }
+            }
+        }
         return out
     }
 
     /// World-space polygon clipped cleanly against `zNear = 15.0` and projected to canopy pixels.
     public static func projectWorldPolygon(_ pts: [(Double, Double, Double)], flight f: FlightModel,
                                            cx: Double, cy: Double, fovX: Double, fovY: Double) -> [(Double, Double)]? {
-        let viewOffsets = [0, 49152, 16384, 32768]
-        let ang = Double(viewOffsets[f.viewDirection]) * 2.0 * Double.pi / 65536.0
+        let ang = Double(viewTurn(f)) * 2.0 * Double.pi / 65536.0
         let cosA = cos(ang), sinA = sin(ang)
 
         let camPts: [(Double, Double, Double)] = pts.map { (wx, wy, wz) in
@@ -392,8 +450,7 @@ public enum Projection {
     public static func projectLine3D(_ p0: (Double, Double, Double), _ p1: (Double, Double, Double),
                                      flight f: FlightModel, cx: Double, cy: Double, fovX: Double, fovY: Double,
                                      xmax: Double, ymax: Double) -> (Double, Double, Double, Double)? {
-        let viewOffsets = [0, 49152, 16384, 32768]
-        let ang = Double(viewOffsets[f.viewDirection]) * 2.0 * Double.pi / 65536.0
+        let ang = Double(viewTurn(f)) * 2.0 * Double.pi / 65536.0
         let cosA = cos(ang), sinA = sin(ang)
         func toCam(_ p: (Double, Double, Double)) -> (Double, Double, Double) {
             let (bx, by, bz) = f.matrices.worldToBody(p.0 - Double(f.xPlane), p.1 - Double(f.yPlane), p.2 - Double(f.zPlane))
@@ -417,8 +474,7 @@ public enum Projection {
 
     /// World up `(0, 1, 0)` in active camera space across all 4 cockpit views.
     public static func cameraUpVector(_ f: FlightModel) -> (Double, Double, Double) {
-        let viewOffsets = [0, 49152, 16384, 32768]
-        let ang = Double(viewOffsets[f.viewDirection]) * 2.0 * Double.pi / 65536.0
+        let ang = Double(viewTurn(f)) * 2.0 * Double.pi / 65536.0
         let cosA = cos(ang), sinA = sin(ang)
         let m = f.matrices.m1
         let ux = m[1], uy = m[4], uz = m[7]

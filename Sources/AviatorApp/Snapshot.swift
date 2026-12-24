@@ -91,8 +91,17 @@ enum Snapshot {
 
         // Title page
         s = Session(recordsURL: nil)
-        s.screen = .title
+        s.openTitle()
+        screen.titleFlight.jump(leg: 0, time: 9)
         shoot(s, "00_title")
+        s.hiresMode = true
+        shoot(s, "11_hires_title")
+        screen.titleFlight.jump(leg: 1, time: 9)
+        shoot(s, "12_title_bridge")
+        s.functionKey(6)
+        shoot(s, "13_controls")
+        s.functionKey(8)
+        shoot(s, "14_briefing")
 
         // A crash
         s = Session(recordsURL: nil)

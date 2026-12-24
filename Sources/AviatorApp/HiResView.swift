@@ -93,8 +93,11 @@ enum HiResView {
         }
 
         drawColoredWorldObjects(ctx, p: p, s: s, flight: f, mapPt: mapPt, phosphor: ph)
-        drawSuspensionBridge3D(ctx, p: p, s: s, flight: f, mapPt: mapPt, phosphor: ph)
-        drawAcornsville3D(ctx, p: p, s: s, flight: f, mapPt: mapPt, phosphor: ph)
+        let dots = max(1, abs(ctx.userSpaceToDeviceSpaceTransform.a))
+        if let scenery = SceneryRenderer.shared?.image(f, phosphor: ph, width: Int((canopyRect.width * dots).rounded()),
+                                                       height: Int((canopyRect.height * dots).rounded())) {
+            drawImageFlipped(ctx, scenery, in: canopyRect, smooth: true)
+        }
 
         // Tracer Bullets (.303 glowing incandescent slugs)
         for b in f.bullets {
@@ -113,8 +116,7 @@ enum HiResView {
         // Aliens (The Theme — shaded metallic emerald plasma craft)
         if f.themeActive {
             for a in f.aliens where a.isAlive {
-                let viewOffsets = [0, 49152, 16384, 32768]
-                let yawAng = Double(viewOffsets[f.viewDirection]) * 2.0 * Double.pi / 65536.0
+                let yawAng = Double(Projection.viewTurn(f)) * 2.0 * Double.pi / 65536.0
                 let (bx0, by0, bz0) = f.matrices.worldToBody(Double(a.x - f.xPlane), Double(a.y - f.yPlane), Double(a.z - f.zPlane))
                 let ax = yawAng == 0 ? Double(bx0) : Double(bx0) * cos(yawAng) + Double(bz0) * sin(yawAng)
                 let az = yawAng == 0 ? Double(bz0) : -Double(bx0) * sin(yawAng) + Double(bz0) * cos(yawAng)
@@ -226,7 +228,7 @@ enum HiResView {
         ])
 
         // Soft parallax cumulus cloud layers just above horizon, scrolling cleanly with heading
-        let yawFrac = Double((f.yPlaneAngle + f.viewDirection * 16384) & 0xFFFF) / 65536.0
+        let yawFrac = Double((f.yPlaneAngle - Projection.viewTurn(f)) & 0xFFFF) / 65536.0
         for cIdx in 0..<8 {
             let phase = (Double(cIdx) / 8.0 - yawFrac).truncatingRemainder(dividingBy: 1.0)
             let wrapped = phase < -0.5 ? phase + 1.0 : (phase > 0.5 ? phase - 1.0 : phase)
@@ -342,21 +344,17 @@ enum HiResView {
         for seg in segs {
             // Skip raw wireframe where solid 3D architecture is drawn
             if seg.obj == 34 { continue }
-            if seg.obj == 2 && (14...23).contains(seg.lineId) { continue }
+            if (6...9).contains(seg.obj) && SceneryRenderer.shared != nil { continue }
+            // The bridge, and the water's edges, which drawRiverAndLake draws
+            if (2...5).contains(seg.obj) { continue }
             let color: CGColor
             let width: CGFloat
             switch seg.obj {
             case 1:
                 color = tintCol(246, 248, 250, 0.96, phosphor: ph) // Bright runway edges & centerline
                 width = boldW
-            case 2:
-                color = tintCol(125, 200, 245, 0.75, phosphor: ph) // River edge shimmer
-                width = thinW
-            case 3, 4, 5:
-                color = tintCol(95, 195, 252, 0.72, phosphor: ph) // River & lake bank highlight
-                width = thinW
             case 6...15:
-                color = tintCol(36, 120, 44, 0.95, phosphor: ph) // Woodland trees & hedgerows
+                color = tintCol(36, 120, 44, 0.95, phosphor: ph) // Trees and hills, on a Mac that cannot draw them solid
                 width = thinW
             case 16...29:
                 color = tintCol(182, 166, 86, 0.85, phosphor: ph) // Farmland field boundaries
@@ -369,351 +367,50 @@ enum HiResView {
         }
     }
 
-    // MARK: - Filled Lake, River, 3D Suspension Bridge & 3D Acornsville
-
-    private struct SortedFace {
-        let dist2: Double
-        let pts: [(Double, Double, Double)]
-        let fill: CGColor
-        let stroke: CGColor
-        let width: CGFloat
-        let decals: [(pts: [(Double, Double, Double)], fill: CGColor)]
-    }
-
-    private static func appendSortedFaces(_ faces: [SortedFace], to ctx: CGContext, flight f: FlightModel,
-                                          mapPt: ((Double, Double)) -> CGPoint) {
-        let cx = 512.0, cy = 288.0, fovX = 1638.4, fovY = 1536.0
-        for face in faces.sorted(by: { $0.dist2 > $1.dist2 }) {
-            guard let proj = Projection.projectWorldPolygon(face.pts, flight: f, cx: cx, cy: cy, fovX: fovX, fovY: fovY) else { continue }
-            ctx.setFillColor(face.fill)
-            ctx.beginPath()
-            ctx.move(to: mapPt(proj[0])); proj.dropFirst().forEach { ctx.addLine(to: mapPt($0)) }; ctx.closePath()
-            ctx.fillPath()
-            ctx.setStrokeColor(face.stroke)
-            ctx.setLineWidth(face.width)
-            ctx.beginPath()
-            ctx.move(to: mapPt(proj[0])); proj.dropFirst().forEach { ctx.addLine(to: mapPt($0)) }; ctx.closePath()
-            ctx.strokePath()
-            for decal in face.decals {
-                guard let dp = Projection.projectWorldPolygon(decal.pts, flight: f, cx: cx, cy: cy, fovX: fovX, fovY: fovY) else { continue }
-                ctx.setFillColor(decal.fill)
-                ctx.beginPath()
-                ctx.move(to: mapPt(dp[0])); dp.dropFirst().forEach { ctx.addLine(to: mapPt($0)) }; ctx.closePath()
-                ctx.fillPath()
-            }
-        }
-    }
-
-    private static func avgDist2(_ pts: [(Double, Double, Double)], flight f: FlightModel) -> Double {
-        var mx = 0.0, my = 0.0, mz = 0.0
-        for p in pts { mx += p.0; my += p.1; mz += p.2 }
-        let n = Double(max(pts.count, 1))
-        let dx = mx / n - Double(f.xPlane), dy = my / n - Double(f.yPlane), dz = mz / n - Double(f.zPlane)
-        return dx * dx + dy * dy + dz * dz
-    }
+    // MARK: - Filled Lake & River
 
     private static func drawRiverAndLake(_ ctx: CGContext, s: CGFloat, flight f: FlightModel,
                                          mapPt: ((Double, Double)) -> CGPoint, phosphor ph: Phosphor) {
         let cx = 512.0, cy = 288.0, fovX = 1638.4, fovY = 1536.0
-        let wp = Projection.worldPoints(legacy: false)
-        func pt(_ id: Int) -> (Double, Double, Double)? {
-            guard let (x, _, z) = wp[id] else { return nil }
-            return (Double(x), 0.0, Double(z))
-        }
         let waterFill = tintCol(32, 108, 182, 0.90, phosphor: ph)
         let bankStroke = tintCol(110, 192, 242, 0.65, phosphor: ph)
 
-        func fillWater(_ worldPts: [(Double, Double, Double)]) {
-            guard let proj = Projection.projectWorldPolygon(worldPts, flight: f, cx: cx, cy: cy, fovX: fovX, fovY: fovY) else { return }
-            ctx.setFillColor(waterFill)
-            ctx.beginPath()
-            ctx.move(to: mapPt(proj[0])); proj.dropFirst().forEach { ctx.addLine(to: mapPt($0)) }; ctx.closePath()
-            ctx.fillPath()
-            ctx.setStrokeColor(bankStroke)
-            ctx.setLineWidth(max(1.1 * s, 0.8))
-            ctx.beginPath()
-            ctx.move(to: mapPt(proj[0])); proj.dropFirst().forEach { ctx.addLine(to: mapPt($0)) }; ctx.closePath()
-            ctx.strokePath()
+        // All the water is filled at once, so that no seams show, and only its banks are drawn.
+        let water = CGMutablePath(), banks = CGMutablePath()
+        func fill(_ worldPts: [(Double, Double, Double)]) {
+            guard var proj = Projection.projectWorldPolygon(worldPts, flight: f, cx: cx, cy: cy, fovX: fovX, fovY: fovY) else { return }
+            let area = zip(proj, proj.dropFirst() + proj.prefix(1)).reduce(0) { $0 + $1.0.0 * $1.1.1 - $1.1.0 * $1.0.1 }
+            if area < 0 { proj.reverse() }
+            water.addLines(between: proj.map(mapPt))
+            water.closeSubpath()
         }
-
-        // Lake basin just south of the Suspension Bridge
-        let lakeIds = [115, 116, 113, 112, 111, 61, 60, 52, 51, 57, 58, 59, 114]
-        let lakePts = lakeIds.compactMap { pt($0) }
-        if lakePts.count == lakeIds.count { fillWater(lakePts) }
-
-        // Channel under the Suspension Bridge linking Lake to winding River
-        if let p51 = pt(51), let p52 = pt(52), let p50 = pt(50), let p49 = pt(49) {
-            fillWater([p51, p52, p50, p49])
-        }
-
-        // Winding River flowing NE to North edge
-        let bankPairs = [(49, 50), (62, 63), (64, 65), (66, 67), (119, 120), (68, 69),
-                         (70, 71), (117, 118), (72, 73), (74, 75), (76, 77), (78, 79),
-                         (101, 100), (102, 103), (105, 104), (107, 106)]
-        for i in 0..<(bankPairs.count - 1) {
-            let (l0, r0) = bankPairs[i], (l1, r1) = bankPairs[i + 1]
-            if let a = pt(l0), let b = pt(r0), let c = pt(r1), let d = pt(l1) {
-                fillWater([a, b, c, d])
-            }
-        }
-        if let lEnd = pt(107), let rEnd = pt(106), let tip = pt(109) {
-            fillWater([lEnd, rEnd, tip])
-        }
-    }
-
-    private static func addBoxFaces(into faces: inout [SortedFace], flight f: FlightModel,
-                                    x0: Double, x1: Double, y0: Double, y1: Double, z0: Double, z1: Double,
-                                    southCol: CGColor, northCol: CGColor, eastCol: CGColor, westCol: CGColor,
-                                    topCol: CGColor, stroke: CGColor, width: CGFloat,
-                                    decals: [Int: [(pts: [(Double, Double, Double)], fill: CGColor)]] = [:]) {
-        let sideQuads: [(Int, [(Double, Double, Double)], CGColor)] = [
-            (0, [(x0, y0, z0), (x1, y0, z0), (x1, y1, z0), (x0, y1, z0)], southCol), // South (facing Runway/Acornsville)
-            (1, [(x1, y0, z1), (x0, y0, z1), (x0, y1, z1), (x1, y1, z1)], northCol), // North
-            (2, [(x1, y0, z0), (x1, y0, z1), (x1, y1, z1), (x1, y1, z0)], eastCol),  // East (sunlit)
-            (3, [(x0, y0, z1), (x0, y0, z0), (x0, y1, z0), (x0, y1, z1)], westCol),  // West
-            (4, [(x0, y1, z0), (x1, y1, z0), (x1, y1, z1), (x0, y1, z1)], topCol),   // Top
-        ]
-        for (idx, q, c) in sideQuads {
-            faces.append(SortedFace(dist2: avgDist2(q, flight: f), pts: q, fill: c, stroke: stroke, width: width, decals: decals[idx] ?? []))
-        }
-    }
-
-    private static func drawSuspensionBridge3D(_ ctx: CGContext, p: Painter, s: CGFloat, flight f: FlightModel,
-                                               mapPt: ((Double, Double)) -> CGPoint, phosphor ph: Phosphor) {
-        guard hypot(Double(f.xPlane - FlightModel.bridgeCenterX), Double(f.zPlane - FlightModel.bridgeCenterZ)) < 46000 else { return }
-        let cx = 512.0, cy = 288.0, fovX = 1638.4, fovY = 1536.0
-        let z0 = 34400.0, z1 = 34476.0, zMid = (z0 + z1) * 0.5
-        let deckY = 80.0
-        var faces: [SortedFace] = []
-        let roadCol = tintCol(58, 64, 74, 1, phosphor: ph)
-        let roadEdge = tintCol(185, 195, 210, 0.9, phosphor: ph)
-        let steelLit = tintCol(208, 216, 228, 1, phosphor: ph)
-        let steelMid = tintCol(156, 166, 182, 1, phosphor: ph)
-        let steelDark = tintCol(104, 114, 130, 1, phosphor: ph)
-        let steelEdge = tintCol(65, 74, 88, 0.9, phosphor: ph)
-
-        // Ramps & elevated center deck (open clear airspace beneath y = 80 for flying under!)
-        let westRamp = [(19224.0, 0.0, z0), (19608.0, deckY, z0), (19608.0, deckY, z1), (19224.0, 0.0, z1)]
-        let midDeck = [(19608.0, deckY, z0), (20312.0, deckY, z0), (20312.0, deckY, z1), (19608.0, deckY, z1)]
-        let eastRamp = [(20312.0, deckY, z0), (20696.0, 0.0, z0), (20696.0, 0.0, z1), (20312.0, deckY, z1)]
-        for slab in [westRamp, midDeck, eastRamp] {
-            faces.append(SortedFace(dist2: avgDist2(slab, flight: f), pts: slab, fill: roadCol, stroke: roadEdge, width: max(1.4 * s, 1), decals: []))
-        }
-
-        // 4 Steel Pylon Towers + Top Portal Crossbeams
-        let tw = 16.0
-        for px in [19608.0, 20312.0] {
-            addBoxFaces(into: &faces, flight: f, x0: px - tw * 0.5, x1: px + tw * 0.5, y0: 0, y1: 160, z0: z0 - tw, z1: z0,
-                        southCol: steelMid, northCol: steelMid, eastCol: steelLit, westCol: steelDark, topCol: steelLit,
-                        stroke: steelEdge, width: max(1.0 * s, 0.8))
-            addBoxFaces(into: &faces, flight: f, x0: px - tw * 0.5, x1: px + tw * 0.5, y0: 0, y1: 160, z0: z1, z1: z1 + tw,
-                        southCol: steelMid, northCol: steelMid, eastCol: steelLit, westCol: steelDark, topCol: steelLit,
-                        stroke: steelEdge, width: max(1.0 * s, 0.8))
-            addBoxFaces(into: &faces, flight: f, x0: px - tw * 0.5, x1: px + tw * 0.5, y0: 146, y1: 160, z0: z0, z1: z1,
-                        southCol: steelDark, northCol: steelDark, eastCol: steelLit, westCol: steelMid, topCol: steelLit,
-                        stroke: steelEdge, width: max(1.0 * s, 0.8))
-        }
-        appendSortedFaces(faces, to: ctx, flight: f, mapPt: mapPt)
-
-        // Road centerline markings, parabolic main cables & vertical suspender hangers
-        func drawSeg(_ a: (Double, Double, Double), _ b: (Double, Double, Double), _ col: CGColor, _ w: CGFloat) {
-            guard let (sx0, sy0, sx1, sy1) = Projection.projectLine3D(a, b, flight: f, cx: cx, cy: cy, fovX: fovX, fovY: fovY, xmax: 1023, ymax: 479) else { return }
-            p.line(mapPt((sx0, sy0)), mapPt((sx1, sy1)), w, col)
-        }
-        let stripeCol = tintCol(248, 232, 128, 0.9, phosphor: ph)
-        let cableCol = tintCol(228, 236, 248, 0.95, phosphor: ph)
-        let hangerCol = tintCol(185, 200, 220, 0.72, phosphor: ph)
-        for i in stride(from: 19640.0, to: 20290.0, by: 90.0) {
-            drawSeg((i, deckY + 0.5, zMid), (i + 45.0, deckY + 0.5, zMid), stripeCol, max(1.4 * s, 1))
-        }
-        for cz in [z0 - tw * 0.5, z1 + tw * 0.5] {
-            // West anchor cable (19224, 0) -> (19608, 160)
-            var prev = (19224.0, 0.0, cz)
-            for k in 1...6 {
-                let t = Double(k) / 6.0
-                let cur = (19224.0 + 384.0 * t, 160.0 * pow(t, 1.3), cz)
-                drawSeg(prev, cur, cableCol, max(1.8 * s, 1.1)); prev = cur
-            }
-            // Main catenary span (19608, 160) -> sag (19960, 88) -> (20312, 160) + vertical hangers
-            prev = (19608.0, 160.0, cz)
-            for k in 1...8 {
-                let t = Double(k) / 8.0
-                let u = (t - 0.5) * 2.0
-                let x = 19608.0 + 704.0 * t
-                let y = 88.0 + 72.0 * u * u
-                let cur = (x, y, cz)
-                drawSeg(prev, cur, cableCol, max(1.8 * s, 1.1))
-                if k < 8 { drawSeg(cur, (x, deckY, cz), hangerCol, max(1.0 * s, 0.7)) }
-                prev = cur
-            }
-            // East anchor cable (20312, 160) -> (20696, 0)
-            prev = (20312.0, 160.0, cz)
-            for k in 1...6 {
-                let t = Double(k) / 6.0
-                let cur = (20312.0 + 384.0 * t, 160.0 * pow(1.0 - t, 1.3), cz)
-                drawSeg(prev, cur, cableCol, max(1.8 * s, 1.1)); prev = cur
-            }
-        }
-    }
-
-    private static func drawAcornsville3D(_ ctx: CGContext, p: Painter, s: CGFloat, flight f: FlightModel,
-                                          mapPt: ((Double, Double)) -> CGPoint, phosphor ph: Phosphor) {
-        guard hypot(Double(f.xPlane - FlightModel.townCenterX), Double(f.zPlane - FlightModel.townCenterZ)) < 46000 else { return }
-        let cx = 512.0, cy = 288.0, fovX = 1638.4, fovY = 1536.0
-        let roadDark = tintCol(52, 56, 66, 1, phosphor: ph)
-        let curbCol = tintCol(190, 186, 168, 0.88, phosphor: ph)
-        let laneCol = tintCol(242, 224, 128, 0.85, phosphor: ph)
-
-        // High Street (E-W: X=1050..2130, Z=960..1152) and North Avenue (N-S: X=1376..1568, Z=1152..1690)
-        for road in [
-            [(1050.0, 0.0, 960.0), (2130.0, 0.0, 960.0), (2130.0, 0.0, 1152.0), (1050.0, 0.0, 1152.0)],
-            [(1376.0, 0.0, 1152.0), (1568.0, 0.0, 1152.0), (1568.0, 0.0, 1690.0), (1376.0, 0.0, 1690.0)],
-        ] {
-            if let proj = Projection.projectWorldPolygon(road, flight: f, cx: cx, cy: cy, fovX: fovX, fovY: fovY) {
-                ctx.setFillColor(roadDark)
-                ctx.beginPath()
-                ctx.move(to: mapPt(proj[0])); proj.dropFirst().forEach { ctx.addLine(to: mapPt($0)) }; ctx.closePath()
-                ctx.fillPath()
-                ctx.setStrokeColor(curbCol); ctx.setLineWidth(max(1.2 * s, 0.9))
-                ctx.beginPath()
-                ctx.move(to: mapPt(proj[0])); proj.dropFirst().forEach { ctx.addLine(to: mapPt($0)) }; ctx.closePath()
-                ctx.strokePath()
-            }
-        }
-        for x in stride(from: 1090.0, to: 2070.0, by: 140.0) {
-            if let seg = Projection.projectLine3D((x, 0.5, 1056), (x + 70, 0.5, 1056), flight: f, cx: cx, cy: cy, fovX: fovX, fovY: fovY, xmax: 1023, ymax: 479) {
-                p.line(mapPt((seg.0, seg.1)), mapPt((seg.2, seg.3)), max(1.2 * s, 0.8), laneCol)
-            }
-        }
-
-        var faces: [SortedFace] = []
-        let outline = tintCol(38, 34, 30, 0.72, phosphor: ph)
-        let winLit = tintCol(252, 224, 148, 0.85, phosphor: ph)
-        let winCool = tintCol(140, 185, 215, 0.78, phosphor: ph)
-
-        func addPitchedRoof(x0: Double, x1: Double, yBase: Double, yPeak: Double, z0: Double, z1: Double,
-                            slopeLight: CGColor, slopeDark: CGColor, gableCol: CGColor) {
-            let xm = (x0 + x1) * 0.5, zm = (z0 + z1) * 0.5
-            let ew = (x1 - x0) >= (z1 - z0)
-            let polys: [([(Double, Double, Double)], CGColor)]
-            if ew {
-                polys = [
-                    ([(x0, yBase, z0), (x1, yBase, z0), (x1, yPeak, zm), (x0, yPeak, zm)], slopeDark),
-                    ([(x1, yBase, z1), (x0, yBase, z1), (x0, yPeak, zm), (x1, yPeak, zm)], slopeLight),
-                    ([(x0, yBase, z1), (x0, yBase, z0), (x0, yPeak, zm)], gableCol),
-                    ([(x1, yBase, z0), (x1, yBase, z1), (x1, yPeak, zm)], slopeLight),
-                ]
-            } else {
-                polys = [
-                    ([(x1, yBase, z0), (x1, yBase, z1), (xm, yPeak, z1), (xm, yPeak, z0)], slopeLight),
-                    ([(x0, yBase, z1), (x0, yBase, z0), (xm, yPeak, z0), (xm, yPeak, z1)], slopeDark),
-                    ([(x0, yBase, z0), (x1, yBase, z0), (xm, yPeak, z0)], gableCol),
-                    ([(x1, yBase, z1), (x0, yBase, z1), (xm, yPeak, z1)], gableCol),
-                ]
-            }
-            for (q, c) in polys {
-                faces.append(SortedFace(dist2: avgDist2(q, flight: f), pts: q, fill: c, stroke: outline, width: max(1.0 * s, 0.8), decals: []))
-            }
-        }
-
-        // Helper for cottages & civic buildings
-        func addBuilding(x0: Double, x1: Double, h: Double, z0: Double, z1: Double, peakH: Double,
-                         stoneLit: CGColor, stoneMid: CGColor, stoneDark: CGColor,
-                         roofLit: CGColor, roofDark: CGColor, rows: Int, cols: Int, winColor: CGColor) {
-            var decals: [Int: [(pts: [(Double, Double, Double)], fill: CGColor)]] = [:]
-            for r in 0..<rows {
-                let wy0 = h * (0.20 + Double(r) * 0.42), wy1 = wy0 + h * 0.22
-                for c in 0..<cols {
-                    let t0 = (Double(c) + 0.28) / Double(cols), t1 = (Double(c) + 0.72) / Double(cols)
-                    let sx0 = x0 + (x1 - x0) * t0, sx1 = x0 + (x1 - x0) * t1
-                    let sz0 = z0 + (z1 - z0) * t0, sz1 = z0 + (z1 - z0) * t1
-                    decals[0, default: []].append(([(sx0, wy0, z0), (sx1, wy0, z0), (sx1, wy1, z0), (sx0, wy1, z0)], winColor))
-                    decals[1, default: []].append(([(sx1, wy0, z1), (sx0, wy0, z1), (sx0, wy1, z1), (sx1, wy1, z1)], winColor))
-                    decals[2, default: []].append(([(x1, wy0, sz0), (x1, wy0, sz1), (x1, wy1, sz1), (x1, wy1, sz0)], winColor))
-                    decals[3, default: []].append(([(x0, wy0, sz1), (x0, wy0, sz0), (x0, wy1, sz0), (x0, wy1, sz1)], winColor))
+        func bank(_ worldPts: [(Double, Double, Double)]) {
+            var end: (Double, Double)?
+            for (a, b) in zip(worldPts, worldPts.dropFirst()) {
+                if let l = Projection.projectLine3D(a, b, flight: f, cx: cx, cy: cy, fovX: fovX, fovY: fovY, xmax: 1023, ymax: 479) {
+                    if end.map({ abs($0.0 - l.0) + abs($0.1 - l.1) < 0.01 }) != true { banks.move(to: mapPt((l.0, l.1))) }
+                    banks.addLine(to: mapPt((l.2, l.3)))
+                    end = (l.2, l.3)
                 }
             }
-            addBoxFaces(into: &faces, flight: f, x0: x0, x1: x1, y0: 0, y1: h, z0: z0, z1: z1,
-                        southCol: stoneMid, northCol: stoneDark, eastCol: stoneLit, westCol: stoneDark, topCol: roofDark,
-                        stroke: outline, width: max(1.1 * s, 0.9), decals: decals)
-            addPitchedRoof(x0: x0, x1: x1, yBase: h, yPeak: h + peakH, z0: z0, z1: z1,
-                           slopeLight: roofLit, slopeDark: roofDark, gableCol: stoneMid)
         }
 
-        // 1. Town Hall (Object 34 South Wing: X=1088..1728, Z=832..960, Y=0..256)
-        addBuilding(x0: 1088, x1: 1728, h: 256, z0: 832, z1: 960, peakH: 52,
-                    stoneLit: tintCol(238, 224, 192, 1, phosphor: ph),
-                    stoneMid: tintCol(208, 192, 162, 1, phosphor: ph),
-                    stoneDark: tintCol(162, 148, 124, 1, phosphor: ph),
-                    roofLit: tintCol(98, 108, 124, 1, phosphor: ph),
-                    roofDark: tintCol(68, 76, 90, 1, phosphor: ph),
-                    rows: 2, cols: 4, winColor: winCool)
-
-        // 2. High Street Brick Arcade (Object 34 East Wing: X=1568..1920, Z=1152..1344, Y=0..128)
-        addBuilding(x0: 1568, x1: 1920, h: 128, z0: 1152, z1: 1344, peakH: 42,
-                    stoneLit: tintCol(204, 120, 96, 1, phosphor: ph),
-                    stoneMid: tintCol(174, 98, 78, 1, phosphor: ph),
-                    stoneDark: tintCol(136, 74, 58, 1, phosphor: ph),
-                    roofLit: tintCol(192, 92, 62, 1, phosphor: ph),
-                    roofDark: tintCol(148, 66, 44, 1, phosphor: ph),
-                    rows: 1, cols: 3, winColor: winLit)
-
-        // 3. Village Cottages lining High Street & North Avenue
-        addBuilding(x0: 1770, x1: 2070, h: 110, z0: 832, z1: 940, peakH: 36,
-                    stoneLit: tintCol(244, 236, 218, 1, phosphor: ph),
-                    stoneMid: tintCol(216, 206, 186, 1, phosphor: ph),
-                    stoneDark: tintCol(174, 165, 148, 1, phosphor: ph),
-                    roofLit: tintCol(186, 88, 58, 1, phosphor: ph),
-                    roofDark: tintCol(138, 62, 40, 1, phosphor: ph),
-                    rows: 1, cols: 2, winColor: winLit)
-        addBuilding(x0: 1088, x1: 1218, h: 118, z0: 1175, z1: 1380, peakH: 34,
-                    stoneLit: tintCol(228, 212, 184, 1, phosphor: ph),
-                    stoneMid: tintCol(198, 182, 156, 1, phosphor: ph),
-                    stoneDark: tintCol(156, 142, 120, 1, phosphor: ph),
-                    roofLit: tintCol(92, 102, 118, 1, phosphor: ph),
-                    roofDark: tintCol(64, 72, 86, 1, phosphor: ph),
-                    rows: 1, cols: 2, winColor: winLit)
-        addBuilding(x0: 1130, x1: 1340, h: 105, z0: 1450, z1: 1620, peakH: 34,
-                    stoneLit: tintCol(208, 126, 98, 1, phosphor: ph),
-                    stoneMid: tintCol(178, 104, 80, 1, phosphor: ph),
-                    stoneDark: tintCol(138, 78, 60, 1, phosphor: ph),
-                    roofLit: tintCol(94, 104, 120, 1, phosphor: ph),
-                    roofDark: tintCol(66, 74, 88, 1, phosphor: ph),
-                    rows: 1, cols: 2, winColor: winLit)
-        addBuilding(x0: 1600, x1: 1850, h: 112, z0: 1400, z1: 1580, peakH: 36,
-                    stoneLit: tintCol(240, 232, 212, 1, phosphor: ph),
-                    stoneMid: tintCol(212, 202, 182, 1, phosphor: ph),
-                    stoneDark: tintCol(168, 158, 140, 1, phosphor: ph),
-                    roofLit: tintCol(186, 90, 60, 1, phosphor: ph),
-                    roofDark: tintCol(142, 66, 44, 1, phosphor: ph),
-                    rows: 1, cols: 2, winColor: winLit)
-
-        // 4. Acornsville Clock Tower (Object 34 landmark: X=1248..1376, Z=1152..1408, Y=0..512 + verdigris spire to 612)
-        let dialCol = tintCol(252, 240, 188, 0.95, phosphor: ph)
-        let clockDecals: [Int: [(pts: [(Double, Double, Double)], fill: CGColor)]] = [
-            0: [([(1282, 412, 1152), (1342, 412, 1152), (1342, 472, 1152), (1282, 472, 1152)], dialCol)],
-            1: [([(1342, 412, 1408), (1282, 412, 1408), (1282, 472, 1408), (1342, 472, 1408)], dialCol)],
-            2: [([(1376, 412, 1244), (1376, 412, 1316), (1376, 472, 1316), (1376, 472, 1244)], dialCol)],
-            3: [([(1248, 412, 1316), (1248, 412, 1244), (1248, 472, 1244), (1248, 472, 1316)], dialCol)],
-        ]
-        addBoxFaces(into: &faces, flight: f, x0: 1248, x1: 1376, y0: 0, y1: 512, z0: 1152, z1: 1408,
-                    southCol: tintCol(214, 196, 166, 1, phosphor: ph),
-                    northCol: tintCol(168, 154, 130, 1, phosphor: ph),
-                    eastCol: tintCol(240, 224, 194, 1, phosphor: ph),
-                    westCol: tintCol(168, 154, 130, 1, phosphor: ph),
-                    topCol: tintCol(72, 138, 120, 1, phosphor: ph),
-                    stroke: outline, width: max(1.2 * s, 1), decals: clockDecals)
-        let spireApex = (1312.0, 616.0, 1280.0)
-        for (q, c) in [
-            ([(1248.0, 512.0, 1152.0), (1376.0, 512.0, 1152.0), spireApex], tintCol(86, 158, 136, 1, phosphor: ph)),
-            ([(1376.0, 512.0, 1152.0), (1376.0, 512.0, 1408.0), spireApex], tintCol(108, 182, 156, 1, phosphor: ph)),
-            ([(1376.0, 512.0, 1408.0), (1248.0, 512.0, 1408.0), spireApex], tintCol(68, 128, 110, 1, phosphor: ph)),
-            ([(1248.0, 512.0, 1408.0), (1248.0, 512.0, 1152.0), spireApex], tintCol(64, 120, 104, 1, phosphor: ph)),
-        ] {
-            faces.append(SortedFace(dist2: avgDist2(q, flight: f), pts: q, fill: c, stroke: outline, width: max(1.1 * s, 0.9), decals: []))
+        // The lake, south of the suspension bridge and open to it, then the river from there to its source
+        func ground(_ p: Waterways.Point) -> (Double, Double, Double) { (p.x, 0, p.y) }
+        fill(Waterways.lake.map(ground)); bank(Waterways.lake.map(ground))
+        for (a, b) in zip(Waterways.river, Waterways.river.dropFirst()) {
+            fill([ground(a.left), ground(a.right), ground(b.right), ground(b.left)])
         }
-
-        appendSortedFaces(faces, to: ctx, flight: f, mapPt: mapPt)
+        bank(Waterways.river.map { ground($0.left) })
+        bank(Waterways.river.map { ground($0.right) })
+        ctx.addPath(water)
+        ctx.setFillColor(waterFill)
+        ctx.fillPath()
+        ctx.addPath(banks)
+        ctx.setStrokeColor(bankStroke)
+        ctx.setLineWidth(max(1.1 * s, 0.8))
+        ctx.setLineJoin(.round)
+        ctx.strokePath()
     }
 
     // MARK: - Canopy Frame, Reflector Gunsight & Banners
@@ -741,11 +438,6 @@ enum HiResView {
                                               map: (Double, Double) -> CGPoint, phosphor ph: Phosphor) {
         let gx = 512.0, gy = 175.0
         let g = map(gx, gy)
-        // Subtle optical combiner glass plate & twin side brackets
-        let glassRect = CGRect(x: g.x - 86 * s, y: g.y - 84 * s, width: 172 * s, height: 168 * s)
-        p.rectFilled(glassRect, tintCol(180, 225, 255, 0.05, phosphor: ph), radius: 12 * s)
-        p.rectStroke(glassRect, max(1 * s, 1), tintCol(140, 185, 220, 0.20, phosphor: ph), radius: 12 * s)
-
         let amber = tintCol(255, 168, 32, 0.92, phosphor: ph)
         let glowAmber = tintCol(255, 145, 20, 0.24, phosphor: ph)
         let glowW = max(4.2 * s, 2), coreW = max(1.7 * s, 1)

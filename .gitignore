@@ -12,3 +12,7 @@ assets/AppIcon.icns
 
 # The user guide is built (docs/guide/build_guide.py) and shipped in the release downloads
 *_UserGuide.pdf
+
+# Blender's own backups
+*.blend1
+__pycache__/

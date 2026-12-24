@@ -68,6 +68,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         view.app = self
         view.autoresizingMask = [.width, .height]
         window.contentView = view
+        session.openTitle()
         window.makeKeyAndOrderFront(nil)
         window.makeFirstResponder(view)
 
@@ -204,12 +205,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
         // App-level keys, as the Rust version handled them outside the flight controls
         let presses = input.takePressed()
-        var restarted = false
         for k in presses {
             if k == Input.K.escape { session.escape() }
             if k == Input.K.space || k == Input.K.ret || k == Input.K.enter {
                 if session.paused { controllerSession.clearPauseBanner() }
-                restarted = session.continueKey() || restarted
+                if session.continueKey() { input.dropStartKeys() }
             }
             if k == Input.K.o || (k == 111 && input.shift) { session.cyclePhosphor(); continue }
             if k == 98 && input.shift { changeSensitivity(); continue }   // Shift+F7
@@ -220,9 +220,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         if controls.pauseToggle && session.paused {
             controllerSession.clearPauseBanner()
         }
-        // The Space that restarts a flight should not also fire the guns (which, parked on
-        // the runway, would start The Theme).
-        if restarted { controls.fireGuns = false }
+        // The controller's A or Menu, which start a flight from the title or after a crash, do nothing else either.
+        if controls.goOn && session.continueKey() { controls = FlightControls() }
         if let hotplug { session.controllerChanged(hotplug) }
         session.step(controls, dt: dt)
 
@@ -244,6 +243,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         }
         // The engine is silent while paused and away from the cockpit
         if session.paused || session.screen != .flight { audio.silence() }
+        if session.screen == .title { screen.titleFlight.step(dt) }
     }
 }
 

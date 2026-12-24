@@ -22,8 +22,8 @@ if [[ ! -x "$BIN_PATH" ]]; then
 fi
 
 APP_NAME="Aviator.app"
-VERSION="2.13.0"
-BUILD_NUM="4"
+VERSION="2.14.0"
+BUILD_NUM="5"
 
 WORK="$(mktemp -d)"
 APP="$WORK/$APP_NAME"
@@ -31,6 +31,8 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 
 cp "$BIN_PATH" "$APP/Contents/MacOS/AviatorApp"
 chmod +x "$APP/Contents/MacOS/AviatorApp"
+
+cp -R "$BIN_DIR/Aviator_AviatorApp.bundle" "$APP/Contents/Resources/"
 
 mkdir -p assets
 if [[ ! -f "assets/AppIcon.png" || "Sources/AviatorApp/Snapshot.swift" -nt "assets/AppIcon.png" || "$BIN_PATH" -nt "assets/AppIcon.png" ]]; then

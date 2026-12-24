@@ -38,12 +38,17 @@ final class Input {
     // MARK: Keyboard
 
     func keyDown(_ code: UInt16, repeat isRepeat: Bool) {
-        if !isRepeat { pressed.append(code) }
+        if isRepeat { return }   // a key still held is not a new press
+        pressed.append(code)
         down.insert(code)
     }
 
     func keyUp(_ code: UInt16) { down.remove(code) }
     func flagsChanged(_ flags: NSEvent.ModifierFlags) { shift = flags.contains(.shift) }
+
+    /// Space or Return has just started the flight, and must be let go before it fires the guns, which on the runway
+    /// would start The Theme.
+    func dropStartKeys() { down.subtract([K.space, K.ret, K.enter]) }
 
     func clearAll() {
         down.removeAll()
@@ -168,12 +173,12 @@ final class Input {
             if b & (1 << 10) != 0 { gpFire = true }
             for bit in 0..<16 where newly & (1 << UInt32(bit)) != 0 {
                 switch bit {
-                case 0: c.toggleGear = true
+                case 0: c.toggleGear = true; c.goOn = true
                 case 1: c.viewCycle = true
                 case 2: c.centerRudder = true
                 case 3: c.toggleEngine = true
                 case 4, 15: c.restartGame = true
-                case 6: c.pauseToggle = true
+                case 6: c.pauseToggle = true; c.goOn = true
                 case 7: c.toggleGunsight = true
                 case 8: c.themeToggle = true
                 case 9: c.toggleBrakes = true

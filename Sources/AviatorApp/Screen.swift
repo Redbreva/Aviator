@@ -1,5 +1,6 @@
 import AppKit
 import AviatorCore
+import BBCFrame
 
 /// Draws one whole frame into a window-sized flipped context: the letterboxed 1024x768 game,
 /// the title page or overlays, and the function key strip. Ported from the drawing half of
@@ -8,6 +9,7 @@ final class Screen {
     static let logicalW: CGFloat = 1024, canopyAndDash: CGFloat = 768, stripH: CGFloat = 64
 
     var hover: Int? = nil
+    let titleFlight = TitleFlight()
     private var flasher = 0
 
     struct Layout {
@@ -34,7 +36,7 @@ final class Screen {
         ctx.saveGState()
         ctx.clip(to: l.game)
         if session.screen == .title {
-            drawTitle(p, l.game, l.scale, session)
+            drawTitle(p, l.game, session)
         } else {
             if session.hiresMode {
                 HiResView.draw(p, rect: l.game, flight: session.flight, session: session, flasher: &flasher)
@@ -62,43 +64,86 @@ final class Screen {
                        decode: nil, shouldInterpolate: false, intent: .defaultIntent)
     }
 
-    private func drawTitle(_ p: Painter, _ g: CGRect, _ s: CGFloat, _ session: Session) {
-        p.rectFilled(g, Painter.color(8, 10, 15))
-        let cx = g.midX, top = g.minY
-        let fTitle = 32 * s, fHead = 22 * s, fMed = 18 * s, fSm = 14 * s
-        func t(_ y: CGFloat, _ str: String, _ size: CGFloat, _ c: CGColor) { p.text(CGPoint(x: cx, y: top + y * s), .centerTop, str, size, c) }
-        func rule(_ y: CGFloat) { p.line(CGPoint(x: cx - 300 * s, y: top + y * s), CGPoint(x: cx + 300 * s, y: top + y * s), 1 * s, Painter.color(45, 50, 65)) }
+    private static let logo: CGImage? = {
+        func c(_ r: CGFloat, _ g: CGFloat, _ b: CGFloat) -> CGColor { CGColor(srgbRed: r, green: g, blue: b, alpha: 1) }
+        return TitleLogo.image("AVIATOR", width: 1720, height: 380, style: TitleLogo.Style(
+            fade: [(0, c(1, 1, 0.92)), (0.45, c(1, 0.86, 0.36)), (0.55, c(0.93, 0.56, 0.12)), (1, c(0.62, 0.2, 0.05))],
+            glow: c(1, 0.62, 0.2)))
+    }()
 
-        t(40, "ACORNSOFT", fHead, Painter.color(255, 60, 60))
-        t(80, "AVIATOR", fTitle, Painter.color(255, 230, 80))
-        t(130, "BY GEOFF CRAMMOND", fMed, Painter.color(160, 200, 255))
-        t(160, "(C) ACORNSOFT 1983", fSm, Painter.color(180, 180, 180))
-        rule(195)
-        t(210, "SUPERMARINE SPITFIRE MK II", fMed, Painter.color(100, 230, 120))
-        t(240, "ROLLS-ROYCE MERLIN XII", fMed, Painter.color(100, 230, 120))
-        rule(275)
-        t(295, "PRIMARY FLIGHT CONTROLS", fMed, Painter.color(255, 200, 50))
-        let controls = [
-            ("PITCH (ELEVATOR)", "L (UP) / < (DOWN) or LEFT STICK Y"),
-            ("ROLL (AILERONS)", "S (LEFT) / D (RIGHT) or LEFT STICK X"),
-            ("RUDDER (YAW)", "A (LEFT) / + (RIGHT) / SHIFT-W (CTR)"),
-            ("THROTTLE", "E (OPEN) / W (CLOSE) · R2/L2 or D-PAD"),
-            ("ENGINE / GEAR / FLAPS / BRAKES", "T (ENG) | U (GEAR) | F (FLAPS) | B (BRK)"),
-            ("MACHINE GUNS", "RETURN / SPACE or R1 / RB"),
-        ]
-        var y = top + 335 * s
-        for (title, desc) in controls {
-            p.text(CGPoint(x: cx - 320 * s, y: y), .leftTop, title, fSm, Painter.color(200, 205, 220))
-            p.text(CGPoint(x: cx + 10 * s, y: y), .leftTop, desc, fSm, Painter.color(240, 240, 250))
-            y += 24 * s
+    /// The title page over the demonstration flight, or the page of keys or of how to play.
+    private func drawTitle(_ p: Painter, _ g: CGRect, _ session: Session) {
+        let demo = titleFlight.session
+        (demo.hiresMode, demo.phosphor, demo.scanlines) = (session.hiresMode, session.phosphor, session.scanlines)
+        if session.hiresMode {
+            let soft = TitleBackdrop.picture { ctx in
+                HiResView.draw(Painter(ctx: ctx), rect: CGRect(x: 0, y: 0, width: 1024, height: 768), flight: demo.flight, session: demo, flasher: &flasher)
+            }
+            if let soft { p.image(soft, in: g, smooth: true) }
+        } else {
+            demo.bbc.render(demo.flight)
+            if let img = Screen.bbcImage(demo) { p.image(img, in: g) }
         }
-        rule(490)
-        t(505, "THE THEME: DEFEND ACORNSVILLE", fMed, Painter.color(255, 80, 80))
-        t(535, "FIRE MACHINE GUNS AT REST ON RUNWAY TO COMMENCE INVASION DEFENSE", fSm, Painter.color(210, 215, 225))
-        rule(570)
-        t(600, String(format: "STATION RECORD: %05d PTS  |  PILOT: %@", session.highScore, session.bestPilot), fMed, Painter.color(255, 235, 100))
-        t(670, "PRESS SPACE OR RETURN TO FLY", fMed, Painter.white)
+        let phosphor: BBCRGBA? = switch session.phosphor {
+        case .classic: nil
+        case .green: bbcLinearColor(45 / 255, 1, 70 / 255)
+        case .amber: bbcLinearColor(1, 185 / 255, 45 / 255)
+        }
+        PagePainter.draw(in: p.ctx, picture: g, flipped: true, hires: session.hiresMode, phosphor: phosphor) { page in
+            switch session.info {
+            case .none:
+                let bright = Date().timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 1) < 0.5
+                page.draw(Screen.titlePage(session), logo: Screen.logo, bright: bright)
+            case .controls: page.draw(Screen.controls)
+            case .briefing: page.draw(Screen.briefing)
+            }
+        }
     }
+
+    private static func titlePage(_ session: Session) -> TitlePage {
+        let (r, y) = (BBCTitle.red, BBCTitle.yellow)
+        return TitlePage(
+            title: "AVIATOR", titleRows: [y, y, y, y, r, r, r, r],
+            credit: "ACORNSOFT 1983   ·   BY GEOFF CRAMMOND",
+            tagline: session.bannerMessage.isEmpty ? "TAKE THE SPITFIRE UP.  BRING IT BACK." : session.bannerMessage,
+            prompt: "PRESS SPACE OR F1 TO FLY",
+            rows: [.init("STATION RECORD", String(format: "%05d", session.highScore)), .init("HELD BY", String(session.bestPilot.prefix(20)))],
+            numbered: false, hint: "F6 CONTROLS   ·   F8 BRIEFING   ·   F12 DISPLAY")
+    }
+
+    private static let controls = InfoPage("CONTROLS", sections: [
+        .init("KEYBOARD", rows: [
+            .init("NOSE UP, DOWN", "<  L,  OR ARROWS"),
+            .init("BANK LEFT, RIGHT", "S  D,  OR ARROWS"),
+            .init("RUDDER LEFT, RIGHT, CENTRE", "A  +  SHIFT-W"),
+            .init("THROTTLE OPEN, CLOSE", "E  W"),
+            .init("ENGINE,  GEAR,  FLAPS,  BRAKES", "T  U  F  B"),
+            .init("FIRE GUNS", "SPACE OR RETURN"),
+            .init("CHANGE VIEW,  GUNSIGHT", "TAB  G"),
+            .init("PAUSE,  START AGAIN,  TITLE", "P  R  ESC"),
+        ]),
+        .init("CONTROLLER, CHOSEN WITH F7", rows: [
+            .init("NOSE AND BANK,  RUDDER", "LEFT STICK,  RIGHT STICK"),
+            .init("THROTTLE OPEN, CLOSE", "R2  L2,  OR D-PAD UP, DOWN"),
+            .init("ENGINE,  GEAR", "Y / TRIANGLE,  A / CROSS"),
+            .init("FLAPS,  BRAKES", "D-PAD RIGHT,  L1"),
+            .init("FIRE GUNS,  CHANGE VIEW", "R1,  B / CIRCLE"),
+            .init("PAUSE,  START AGAIN", "MENU / OPTIONS,  VIEW / SHARE"),
+        ]),
+    ], foot: "F6 OR ESC TO GO BACK   ·   SPACE TO FLY")
+
+    private static let briefing = InfoPage("BRIEFING", sections: [
+        .init(text: ["You are parked on Runway 36 in a Supermarine Spitfire Mk II,", "with the engine off and the brakes on."]),
+        .init("TAKE-OFF", text: ["Engine on (T), brakes off (B), and open the throttle (E).", "Lift the nose at about 100 mph, then raise the gear (U)."]),
+        .init("LANDING", text: ["Gear down, flaps down, throttle back. Touch down gently, level", "and on the runway."]),
+        .init("POINTS", rows: [
+            .init("UNDER THE SUSPENSION BRIDGE", "250"),
+            .init("LOW DOWN ACORNSVILLE HIGH STREET", "200"),
+            .init("LANDING ON THE RUNWAY, FROM ABOVE 512 FT", "150"),
+            .init("LANDING IN A FIELD", "50"),
+        ]),
+        .init("THE THEME", text: ["Fire the guns while parked, or press F8 in flight. Eight aliens", "land, feed and grow, then fly at Acornsville one by one.", "Shoot them all down before one reaches the town."]),
+    ], foot: "F8 OR ESC TO GO BACK   ·   SPACE TO FLY")
 
     private func banner(_ p: Painter, _ g: CGRect, _ s: CGFloat, _ bg: CGColor) -> CGRect {
         let r = CGRect(x: g.minX, y: g.minY + 200 * s, width: g.width, height: 200 * s)
@@ -146,6 +191,18 @@ enum KeyStrip {
         else if session.phosphor == .green { gfx = "BBC Green" }
         else if session.phosphor == .amber { gfx = "BBC Amber" }
         else { gfx = "BBC Mode" }
+        if session.screen == .title {
+            return [
+                ("F1", "SPC", ["Fly", "Take off"]),
+                ("F2", "", []), ("F3", "", []), ("F4", "", []), ("F5", "", []),
+                ("F6", "", ["Controls", session.info == .controls ? "OPEN" : ""]),
+                ("F7", "", ["Fly with", session.useController ? "JOYSTICK" : "KEYS"]),
+                ("F8", "", ["Briefing", session.info == .briefing ? "OPEN" : ""]),
+                ("F9", "", []), ("F10", "", []),
+                ("F11", "", ["Timing", session.authenticFps ? "12.5 FPS" : "60 FPS"]),
+                ("F12", "", ["Display", gfx]),
+            ]
+        }
         return [
             ("F1", "TAB", ["View", f.viewName]),
             ("F2", "T", ["Engine", f.engineStatus == 1 ? "RUN" : "OFF"]),
@@ -153,7 +210,7 @@ enum KeyStrip {
             ("F4", "F", ["Flaps", f.flapsStatus == 1 ? "DOWN" : "UP"]),
             ("F5", "B", ["Brakes", f.brakesStatus == 1 ? "ON" : "OFF"]),
             ("F6", "RET", ["Fire Guns", ".303 Cal"]),
-            ("F7", "", ["Controls", session.useController ? "JOYSTICK" : "KEYS"]),
+            ("F7", "", ["Fly with", session.useController ? "JOYSTICK" : "KEYS"]),
             ("F8", "", ["The Theme", "Defense"]),
             ("F9", "P", ["Pause", "Flight"]),
             ("F10", "R", ["Restart", "Mission"]),
@@ -170,10 +227,13 @@ enum KeyStrip {
         p.line(CGPoint(x: strip.minX, y: strip.minY), CGPoint(x: strip.maxX, y: strip.minY), max(2 * s, 1), Painter.color(110, 98, 82))
         for (i, (fk, nk, lines)) in specs(session).enumerated() {
             let r = buttonRect(strip, i)
-            let hovered = hover == i
+            let dim = lines.isEmpty
+            let hovered = hover == i && !dim
             let on = i == buttons - 1 && session.hiresMode
             let base: CGColor, top: CGColor, bottom: CGColor
-            if on {
+            if dim {
+                base = Painter.color(72, 34, 30); top = Painter.color(92, 46, 40); bottom = Painter.color(42, 18, 16)
+            } else if on {
                 base = hovered ? Painter.color(64, 158, 228) : Painter.color(44, 132, 200)
                 top = Painter.color(110, 195, 255); bottom = Painter.color(20, 68, 115)
             } else {
@@ -187,7 +247,7 @@ enum KeyStrip {
             p.line(CGPoint(x: r.minX + 2 * s, y: r.maxY - 2 * s), CGPoint(x: r.maxX - 2 * s, y: r.maxY - 2 * s), bevel, bottom)
 
             let label = nk.isEmpty ? fk : "\(fk)/\(nk)"
-            p.text(CGPoint(x: r.midX, y: r.minY + 4 * s), .centerTop, label, 11 * s, Painter.color(255, 240, 185), regular: true)
+            p.text(CGPoint(x: r.midX, y: r.minY + 4 * s), .centerTop, label, 11 * s, Painter.color(255, 240, 185, dim ? 0.5 : 1), regular: true)
             if let title = lines.first {
                 p.text(CGPoint(x: r.midX, y: r.minY + 19 * s), .centerTop, title.uppercased(), 10 * s, Painter.white, regular: true)
             }

@@ -11,7 +11,7 @@ let package = Package(
         .executable(name: "AviatorApp", targets: ["AviatorApp"])
     ],
     dependencies: [
-        .package(url: "https://github.com/Redbreva/BBCGameKit.git", from: "1.1.1"),
+        .package(url: "https://github.com/Redbreva/BBCGameKit.git", from: "1.4.0"),
     ],
     targets: [
         .target(
@@ -24,11 +24,14 @@ let package = Package(
                 "AviatorCore",
                 .product(name: "BBCAppShell", package: "BBCGameKit"),
                 .product(name: "BBCController", package: "BBCGameKit"),
+                .product(name: "BBCFrame", package: "BBCGameKit"),
                 .product(name: "BBCIconMask", package: "BBCGameKit"),
             ],
             path: "Sources/AviatorApp",
+            resources: [.copy("Resources")],
             linkerSettings: [
                 .linkedFramework("AppKit"),
+                .linkedFramework("Metal"),
                 .linkedFramework("AVFoundation"),
                 .linkedFramework("GameController"),
                 .linkedFramework("CoreHaptics")

@@ -326,4 +326,107 @@ final class AviatorCoreTests: XCTestCase {
         XCTAssertEqual(f.score, 250)
         XCTAssertEqual(f.scoreBanner, "SKILL: UNDER SUSPENSION BRIDGE +250")
     }
+
+    /// The title page: its own keys work, the flying keys don't, and Escape comes back one page at a time.
+    func testTheTitlePagesKeys() {
+        let s = Session(recordsURL: nil)
+        s.openTitle()
+        for n in [2, 3, 4, 5, 9, 10] { s.functionKey(n) }
+        XCTAssertEqual(s.screen, .title)
+        XCTAssertFalse(s.paused)
+        XCTAssertEqual(s.flight.engineStatus, 0)
+        s.functionKey(6); XCTAssertEqual(s.info, .controls)
+        s.functionKey(8); XCTAssertEqual(s.info, .briefing)
+        XCTAssertFalse(s.flight.themeActive)
+        s.escape(); XCTAssertEqual(s.info, .none); XCTAssertEqual(s.screen, .title)
+        s.functionKey(6); s.functionKey(1)
+        XCTAssertEqual(s.screen, .flight); XCTAssertEqual(s.info, .none)
+        s.functionKey(9); XCTAssertTrue(s.paused)
+        s.functionKey(9); s.escape(); XCTAssertEqual(s.screen, .title)
+        s.escape(); XCTAssertEqual(s.screen, .flight)
+    }
+
+    /// Heading north, what lies to the east is seen from the right-hand window and nowhere else.
+    func testSideViewsLookTheRightWay() {
+        let f = Session(recordsURL: nil).flight
+        (f.xPlane, f.yPlane, f.zPlane) = (20000, 400, 20000)
+        (f.xPlaneAngle, f.yPlaneAngle, f.zPlaneAngle) = (0, 0, 0)
+        f.updateMatrices()
+        for (offset, view) in [((0.0, 5000.0), 0), ((-5000.0, 0.0), 1), ((5000.0, 0.0), 2), ((0.0, -5000.0), 3)] {
+            let x = 20000 + offset.0, z = 20000 + offset.1
+            let square = [(x - 50, 400.0, z - 50), (x + 50, 400.0, z - 50), (x + 50, 400.0, z + 50), (x - 50, 400.0, z + 50)]
+            for v in 0 ..< 4 {
+                f.viewDirection = v
+                let seen = Projection.projectWorldPolygon(square, flight: f, cx: 512, cy: 288, fovX: 1638.4, fovY: 1536)
+                let inFront = seen.map { $0.allSatisfy { abs($0.0 - 512) < 100 } } ?? false
+                XCTAssertEqual(inFront, v == view, "view \(v), \(offset)")
+            }
+        }
+    }
+
+    /// Every tree and hill on the map is drawn where it stands, and none of them is on the runway.
+    func testEveryTreeAndHillIsDrawn() {
+        let f = Session(recordsURL: nil).flight
+        (f.xPlaneAngle, f.yPlaneAngle, f.zPlaneAngle) = (0, 0, 0)
+        XCTAssertEqual((6...9).map { Projection.places(of: $0).count }, [8, 8, 4, 4])
+        for object in 6...9 {
+            for p in Projection.places(of: object) {
+                (f.xPlane, f.yPlane, f.zPlane) = (p.x + (object < 8 ? 30 : 512), 200, p.z - 3000)
+                f.updateMatrices()
+                let lines = Projection.wireframeByObject(f, cx: 512, cy: 288, fovX: 1638.4, fovY: 1536, xmax: 1023, ymax: 479)
+                XCTAssertGreaterThanOrEqual(lines.filter { $0.obj == object }.count, 3, "object \(object) at \(p)")
+                let runway = WorldData.objectX(1) - 60 ... WorldData.objectX(1) + 316, along = WorldData.objectZ(1) ... WorldData.objectZ(1) + 6144
+                XCTAssertFalse(object < 8 && runway.contains(p.x + 30) && along.contains(p.z + 30))
+            }
+        }
+    }
+
+    /// The Hi-Res water runs straight through the bridge, never doubles back over itself, stays near the
+    /// map's own corners, and keeps clear of the trees, hills, fields, runway and town.
+    func testTheSmoothWaterKeepsItsPlace() {
+        typealias P = Waterways.Point
+        func far(_ a: P, _ b: P) -> Double { ((a - b) * (a - b)).sum().squareRoot() }
+        func far(_ p: P, _ a: P, _ b: P) -> Double {
+            let d = b - a, t = max(0, min(1, ((p - a) * d).sum() / max((d * d).sum(), 1e-9)))
+            return far(p, a + d * t)
+        }
+        let river = Waterways.river, lake = Waterways.lake, world = Projection.worldPoints(legacy: false)
+        for r in river where r.left.y >= 34330 && r.left.y <= 34546 {
+            XCTAssertEqual(r.left.x, 19608, accuracy: 0.01); XCTAssertEqual(r.right.x, 20312, accuracy: 0.01)
+        }
+        XCTAssertLessThan(far(lake.first!, river[0].left), 0.01)
+        XCTAssertLessThan(far(lake.last!, river[0].right), 0.01)
+        for (a, b) in zip(river, river.dropFirst()) {
+            let along = (b.left + b.right) - (a.left + a.right)
+            XCTAssertGreaterThan(((b.left - a.left) * along).sum(), -1)
+            XCTAssertGreaterThan(((b.right - a.right) * along).sum(), -1)
+            XCTAssertGreaterThan(far(a.left, a.right), 9)
+        }
+        let water = lake + river.flatMap { [$0.left, $0.right] }
+        for id in [57, 58, 59, 114, 115, 116, 113, 112, 111, 61, 60, 62, 65, 66, 120, 68, 71, 117, 73, 74, 77, 78, 100, 102, 104, 107] {
+            let c = P(Double(world[id]!.0), Double(world[id]!.2)), off = water.map { far($0, c) }.min()!
+            XCTAssertLessThan(off, 220, "corner \(id)")
+        }
+        var solid: [(P, P, Double)] = []
+        for object in 6...9 { for p in Projection.places(of: object) {
+            let c = object < 8 ? P(Double(p.x + 30), Double(p.z + 30)) : P(Double(p.x + 512), Double(p.z + (object == 8 ? 512 : 640)))
+            solid.append((c, c, object < 8 ? 55 : 900))
+        } }
+        for (ps, pe) in WorldData.lines.dropFirst() where (16...29).contains(Projection.objectId(forPoint: ps)) || ps <= 19 {
+            if let a = world[ps], let b = world[pe] { solid.append((P(Double(a.0), Double(a.2)), P(Double(b.0), Double(b.2)), 200)) }
+        }
+        var least = Double.infinity
+        for (a, b, room) in solid {
+            for (u, v) in zip(river, river.dropFirst()) {
+                let clear = min(far(a, u.left, v.left), far(a, u.right, v.right), far(b, u.left, v.left), far(b, u.right, v.right), far(u.left, a, b), far(u.right, a, b))
+                least = min(least, clear - room)
+                XCTAssertGreaterThan(clear, room, "at \(a)")
+            }
+        }
+        XCTAssertGreaterThan(least, 0)
+        // Dry land under the trees: not between the banks either
+        for (a, _, _) in solid { for (u, v) in zip(river, river.dropFirst()) {
+            XCTAssertGreaterThan(far(a, (u.left + u.right) / 2, (v.left + v.right) / 2), far(u.left, u.right) / 2)
+        } }
+    }
 }

@@ -23,6 +23,8 @@ public struct FlightControls {
     public var viewCycle = false
     public var pauseToggle = false
     public var centerRudder = false
+    /// A press that starts or carries on, away from the cockpit
+    public var goOn = false
 
     public init() {}
 }
@@ -63,6 +65,9 @@ public enum StickSensitivity: String, CaseIterable {
     }
 }
 
+/// The pages in front of a flight: the title, and one press away the keys and how to play.
+public enum TitleInfo { case none, controls, briefing }
+
 public enum GameScreen: String {
     case title = "TITLE", flight = "FLIGHT", crashed = "CRASHED", gameOver = "GAME_OVER"
 }
@@ -89,6 +94,7 @@ public final class Session {
     public let bbc = BBCRenderer()
 
     public var screen: GameScreen = .flight
+    public var info: TitleInfo = .none
     public var paused = false
     public var authenticFps = false
     public var hiresMode = false
@@ -184,6 +190,16 @@ public final class Session {
 
     /// F1..F12, from the keyboard or the strip under the screen.
     public func functionKey(_ n: Int) {
+        // On the title page only these keys do anything
+        if screen == .title {
+            switch n {
+            case 1: continueKey(); return
+            case 6: info = info == .controls ? .none : .controls; return
+            case 8: info = info == .briefing ? .none : .briefing; return
+            case 7, 11, 12: break
+            default: return
+            }
+        }
         switch n {
         case 1: flight.cycleView()
         case 2: toggleEngine()
@@ -217,13 +233,24 @@ public final class Session {
         showMessage("STICK SENSITIVITY: \(stickSensitivity.rawValue)", 2.0)
     }
 
-    /// Escape: between the title page and flight.
-    public func escape() { screen = screen == .title ? .flight : .title }
+    /// The title page, with no message left over from before.
+    public func openTitle() {
+        screen = .title
+        info = .none
+        bannerMessage = ""
+        bannerTimer = 0
+    }
+
+    /// Escape: back from a page of information to the title, or between the title page and the flight.
+    public func escape() {
+        if screen != .title { openTitle() } else if info != .none { info = .none } else { screen = .flight }
+    }
 
     /// Space or Return on the title, crash and too-late screens. Returns true if it restarted.
     @discardableResult
     public func continueKey() -> Bool {
         guard screen == .title || screen == .crashed || screen == .gameOver else { return false }
+        info = .none
         restartFlight()
         return true
     }
