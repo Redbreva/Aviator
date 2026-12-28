@@ -1,6 +1,9 @@
-# Aviator (macOS Native Edition) — v2.14
+# Aviator (for macOS and the web) — v2.14
 
-A standalone, native macOS recreation of **Geoff Crammond's 1983 BBC Micro flight simulator *Aviator*** (Acornsoft), built in Swift with **AppKit**, **AVFoundation**, **GameController** and **CoreHaptics** — zero external dependencies, a 2.2 MB app.
+A recreation of **Geoff Crammond's 1983 BBC Micro flight simulator *Aviator*** (Acornsoft). There are two versions, made from the same source:
+
+- **macOS:** a native app, built in Swift with **AppKit**, **Metal**, **AVFoundation**, **GameController** and **CoreHaptics**. [Download it](https://github.com/Redbreva/Aviator/releases/latest) (about 25 MB).
+- **Web:** the same game in a browser, on a Mac, Windows or Linux computer. You build it yourself: see [Web/README.md](Web/README.md).
 
 Fly a Supermarine Spitfire Mk II from Runway 36 over Acornsville, the lake, the river and the suspension bridge, score skill points for low flying, and take on **The Theme** — the alien invasion hidden in the original. Play in an authentic **BBC Mode 5** split screen with CRT scanlines and classic, green or amber phosphor, or switch to a **Hi-Res vector cockpit** at any time with `F12`.
 
@@ -164,6 +167,7 @@ The v1.0 Python and Rust source is kept at the [`v1.0`](../../tree/v1.0) tag.
 | `Sources/AviatorCore/` | The game: flight model (`FlightModel.swift`), world (`WorldData.swift`), BBC screen, dashboard and font (`BBCRenderer.swift`, `DashboardROM.swift`, `BBCFont.swift`), sound (`SoundSynth.swift`), the session (`Session.swift`) and the scripted trace (`Trace.swift`) |
 | `Sources/AviatorApp/` | The Mac app: window, Hi-Res view, input, audio and `--snapshot` |
 | `Sources/AviatorApp/Resources/` | The Hi-Res bridge and town |
+| `Web/` | The web version: how it is built, and the few files it adds |
 | `Blender/` | The models of the bridge and town, and the scripts that build and export them |
 | `Tests/AviatorCoreTests/` | The tests |
 | `assets/` | The app icon |
