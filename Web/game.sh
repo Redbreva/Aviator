@@ -1,14 +1,14 @@
 # What BBCGameKit/Web/web.sh needs to know about this game.
 NAME=Aviator
 KIND=painted                              # it paints its picture with Core Graphics; shaders.js has the part that Metal draws
-APP_FILES=(Painter HiResView SceneryRenderer Countryside Screen TitleFlight Audio Input)
-PICTURES=(Sources/AviatorApp/Resources/Bridge.jpg=Bridge.jpg Sources/AviatorApp/Resources/Town.jpg=Town.jpg)
+APP_FILES=(Painter HiResView ChaseCamera SceneryRenderer Countryside Screen TitleFlight Audio Input)
+PICTURES=(Sources/AviatorApp/Resources/Bridge.jpg=Bridge.jpg Sources/AviatorApp/Resources/Town.jpg=Town.jpg Sources/AviatorApp/Resources/Spitfire.jpg=Spitfire.jpg)
 FONTS=('Menlo-Bold:·°—' 'Menlo-Regular:·' 'MonospacedSystem-Bold:—')
 PORT=8147                                 # where ./web.sh serve puts it on this Mac
 # The parts of main.swift that are not tied to a Mac window: the function keys, the mouse and the frame loop. And the script of moments
 # that the Mac's --snapshot saves, for the tests.
 take() {
-  FILES=("$BUILD/made/Scenery.mesh=Scenery.mesh")        # made by Export.swift
+  FILES=("$BUILD/made/Scenery.mesh=Scenery.mesh" Sources/AviatorApp/Resources/Spitfire.mesh=Spitfire.mesh)        # the first made by Export.swift
   # The scenery is among the files the page loads, its pictures go straight from the page to WebGL, and the Mac's shaders are not needed.
   perl -0pi -e 's/(private static func folder\(\) -> URL\? \{).*?\n    \}\n/$1 Bundle.main.resourceURL }\n/s; s/try\? Data\(contentsOf: (folder\.appendingPathComponent\("Scenery\.mesh"\))\)/scenery($1)/;
     s/(guard let source = [^\n]*?CGImageSourceCreateImageAtIndex\(source, 0, nil\)),.*?(        let d = MTLTextureDescriptor[^\n]*\n[^\n]*\n[^\n]*\n).*?        return t\n/$1 else { return nil }\n$2        let t = device.makeTexture(descriptor: d)\n        t?.webFill(image)\n        return t\n/s;

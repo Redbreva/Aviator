@@ -6,6 +6,7 @@ A full 3D model of a **Supermarine Spitfire Mk IIa** in flight, saved in `Spitfi
 
 - `Spitfire.blend`: Complete scene (with all 4 textures packed inside).
 - `spitfire_model.py`: Rebuilds the entire model, textures, sky lighting, and preview renders.
+- `export_spitfire.py`: Writes the game's files for the chase view, `Spitfire.mesh` and `Spitfire.jpg` in `Sources/AviatorApp/Resources`.
 - `spitfire_textures/`: Generated RAF Temperate Land Scheme liveries (`spitfire_top.png`, `spitfire_bottom.png`, `spitfire_side_port.png`, `spitfire_side_starboard.png`).
 - `spitfire_renders/`: Six rendered inspection angles (`01_hero_front_34.png`, `02_side_port.png`, `03_side_stbd.png`, `04_top_plan.png`, `05_rear_34.png`, `06_belly_34.png`).
 
@@ -16,6 +17,14 @@ A full 3D model of a **Supermarine Spitfire Mk IIa** in flight, saved in `Spitfi
 ```
 
 Set `SPITFIRE_RENDER_PREVIEWS=0` to skip rendering the six preview PNGs.
+
+## Exporting to the Game
+
+```zsh
+/Applications/Blender.app/Contents/MacOS/Blender -b Blender/Spitfire.blend --python Blender/export_spitfire.py
+```
+
+It reads the `.blend` and doesn't change it. The model flies with its wheels up, so the script adds the legs and wheels that the game swings down. The game works out the light itself, as the aircraft turns in it.
 
 ## Coordinate Convention & Aviator Scale
 

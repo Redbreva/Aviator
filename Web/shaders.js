@@ -13,7 +13,7 @@ vec4 placed(vec4 p) { return vec4(p.xy, 2. * p.z - p.w, p.w); }
 #endif
 vec3 linear(vec3 c) { return mix(pow((c + .055) / 1.055, vec3(2.4)), c / 12.92, vec3(lessThanEqual(c, vec3(.04045)))); }
 vec3 coded(vec3 c) { return mix(1.055 * pow(c, vec3(1. / 2.4)) - .055, c * 12.92, vec3(lessThanEqual(c, vec3(.0031308)))); }
-layout(std140) uniform B1 { mat4 view; vec4 eye, haze; };
+layout(std140) uniform B1 { mat4 view; vec4 eye, haze, sun, sky; };
 `;
 
 export const vertex = {
@@ -24,8 +24,8 @@ void main() {
   p = position;
   gl_Position = placed(view * vec4(p, 1));
   place = at / 65535.;
-  colour = linear(tint.rgb / 255.);
   kind = int(tint.a);
+  colour = kind == 129 ? (tint.rgb - 128.) / 127. : linear(tint.rgb / 255.);        // which way it faces, on the Spitfire
   cover = kind > 0 && kind < 128 ? tint.a / 127. : 1.;        // hills fade into the grass at their feet
 }` },
 };
@@ -41,12 +41,18 @@ void main() {
   float there = 1. - smoothstep(haze.y * .8, haze.y, away);
   if (kind == 128) { result = vec4(0, 0, 0, (1. - coded(stored).g) * .85 * there * exp(-away / haze.x)); return; }
   float clear = exp(-max(0., away - 1500.) / haze.x);
-  vec3 c = coded(mix(vec3(.29, .45, .31), kind == 0 ? stored : colour, clear));
+  vec3 c = kind == 0 ? stored : colour;
+  if (kind == 129) {        // the Spitfire turns in the light, so its light is worked out here
+    vec3 n = normalize(colour), halfway = normalize(sun.xyz + normalize(eye.xyz - p));
+    float lit = .62 + .30 * dot(n, sky.xyz) + 1.10 * max(0., dot(n, sun.xyz));
+    c = stored * lit + .10 * pow(max(0., dot(n, halfway)), 24.);
+  }
+  c = coded(mix(vec3(.29, .45, .31), c, clear));
   if (haze.z > 0.) {
     float grey = dot(c, vec3(.299, .587, .114));
     c = grey * (haze.z == 1. ? vec3(.18, 1, .28) : vec3(1, .72, .16));
   }
-  there *= cover;
+  there *= cover * sky.w;
   result = vec4(c * there, there);
 }`,
 };

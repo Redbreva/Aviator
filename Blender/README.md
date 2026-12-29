@@ -12,3 +12,5 @@ The export builds the models afresh, so make changes in `scenery_models.py`, not
     /Applications/Blender.app/Contents/MacOS/Blender -b Blender/Scenery.blend --python Blender/export_scenery.py
 
 It takes about three minutes on an M3 Mac.
+
+The Spitfire in the chase view is a separate model: see `SPITFIRE_README.md`.

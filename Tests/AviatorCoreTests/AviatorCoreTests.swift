@@ -346,6 +346,22 @@ final class AviatorCoreTests: XCTestCase {
         s.escape(); XCTAssertEqual(s.screen, .flight)
     }
 
+    /// The chase view is the Hi-Res display's alone, and the app is told of a change so that it can remember it.
+    func testChaseViewIsForHiResOnly() {
+        let s = Session(recordsURL: nil)
+        var c = FlightControls()
+        c.toggleChase = true
+        s.hiresMode = false
+        s.step(c, dt: 1 / 60); XCTAssertFalse(s.chaseView)
+        XCTAssertFalse(s.drainEvents().contains(.chaseChanged(true)))
+        s.hiresMode = true
+        s.step(c, dt: 1 / 60); XCTAssertTrue(s.chaseView)
+        XCTAssertTrue(s.drainEvents().contains(.chaseChanged(true)))
+        s.step(c, dt: 1 / 60); XCTAssertFalse(s.chaseView)
+        s.openTitle()
+        s.toggleChase(); XCTAssertFalse(s.chaseView)
+    }
+
     /// Heading north, what lies to the east is seen from the right-hand window and nowhere else.
     func testSideViewsLookTheRightWay() {
         let f = Session(recordsURL: nil).flight

@@ -40,6 +40,10 @@ export default {
     await set(1, 1); await picture('town'); await set(1, 2); await picture('high');
     await tap('KeyG', 'g'); check('G hides the gunsight', (await is(17)) === 0); await tap('KeyG', 'g');
     for (const n of [1, 2]) { await tap('KeyO', 'o'); check('O changes the monitor', (await is(20)) === n); await picture('monitor_' + n); } await tap('KeyO', 'o');
+    // The chase view
+    await set(1, 0); await tap('KeyC', 'c'); check('C shows the chase view', (await is(24)) === 1); await sleep(600); await picture('chase');
+    await tap('F12', 'F12'); await tap('KeyC', 'c'); check('which the BBC display has not', (await is(5)) === 2 && (await is(24)) === 1); await picture('chase_bbc'); await tap('F12', 'F12');
+    await set(0, 0); await sleep(300); await picture('chase_runway');
     await tap('F11', 'F11'); check('F11 gives the BBC frame rate', (await is(13)) === 13); await tap('F11', 'F11'); check('and 60 again', (await is(13)) === 60);
     // The Theme
     await set(0, 0); await tap('Space', ' '); check('Space on the runway starts The Theme', (await is(16)) === 1 && (await is(3)) === 8, await is(3) + ' aliens'); await tap('F8', 'F8'); check('F8 calls it off', (await is(16)) === 0);
@@ -51,6 +55,7 @@ export default {
     check('the score is the best', (await is(21)) >= points, 'now ' + await is(21)); await tap('Space', ' '); check('Space starts again', (await is(4)) === 1 && (await is(0)) === 0); await tap('KeyT', 't'); await tap('KeyR', 'r'); check('R starts again too', (await is(8)) === 0);
     const now = await is(21); await open(); await js('window.testHold = false'); await sleep(200); check('the best is there after a reload', (await is(21)) === now, 'best ' + await is(21));
     check('and the stick', (await is(22)) === (s0 + 1) % 3);
+    check('and the chase view', (await is(24)) === 1); await set(0, 0); await tap('KeyC', 'c'); check('C hides it', (await is(24)) === 0);
     check('the browser does not see Command and P', (await js(COMMAND_P)) === false);
     await js(this.steady);
   },
@@ -63,5 +68,6 @@ export default {
     if (i % 200 === 90 && soak.held !== undefined) g.game_key(soak.held, 0, 0);
     if (i % 330 === 100) press([17, 3, 11, 32, 48, 5, 31][i / 330 % 7 | 0]);
     if (i % 5000 === 2500) press(111);
-    if (i % 7000 === 3500) press(103);`,
+    if (i % 7000 === 3500) press(103);
+    if (i % 2300 === 1200) press(8);        // the chase view`,
 };

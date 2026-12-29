@@ -19,6 +19,7 @@ public struct FlightControls {
     public var toggleEngine = false
     public var themeToggle = false
     public var toggleGunsight = false
+    public var toggleChase = false
     public var restartGame = false
     public var viewCycle = false
     public var pauseToggle = false
@@ -35,6 +36,7 @@ public enum GameEvent: Equatable {
     case engine(band: Int)   // keep the engine note at this RPM band (0..31)
     case engineStop
     case hiresChanged(Bool)
+    case chaseChanged(Bool)
     case rumble(low: Float, high: Float, ms: Int)
 }
 
@@ -98,6 +100,8 @@ public final class Session {
     public var paused = false
     public var authenticFps = false
     public var hiresMode = false
+    /// The picture from behind the Spitfire, in the corner of the Hi-Res view
+    public var chaseView = false
     public var phosphor: Phosphor = .classic
     public var scanlines = true
     public var useController = true
@@ -223,6 +227,15 @@ public final class Session {
         }
     }
 
+    /// C, the View menu and the D-pad's left: the chase view on or off. Only the Hi-Res view has one.
+    public func toggleChase() {
+        guard screen == .flight else { return }
+        guard hiresMode else { showMessage("CHASE VIEW IS IN HI-RES ONLY - PRESS F12", 2.5); return }
+        chaseView.toggle()
+        events.append(.chaseChanged(chaseView))
+        showMessage("CHASE VIEW " + (chaseView ? "ON" : "OFF"), 1.5)
+    }
+
     public func cyclePhosphor() {
         phosphor = phosphor.next
         showMessage("PHOSPHOR: \(phosphor.rawValue)", 2.0)
@@ -293,6 +306,7 @@ public final class Session {
         if c.toggleBrakes { flight.toggleBrakes() }
         if c.viewCycle { flight.cycleView() }
         if c.toggleGunsight { bbc.showGunsights.toggle() }
+        if c.toggleChase { toggleChase() }
         if c.themeToggle { toggleTheme() }
         if c.restartGame { restartFlight() }
 

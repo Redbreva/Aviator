@@ -10,6 +10,7 @@ final class Screen {
 
     var hover: Int? = nil
     let titleFlight = TitleFlight()
+    let chase = ChaseCamera()
     private var flasher = 0
 
     struct Layout {
@@ -39,7 +40,8 @@ final class Screen {
             drawTitle(p, l.game, session)
         } else {
             if session.hiresMode {
-                HiResView.draw(p, rect: l.game, flight: session.flight, session: session, flasher: &flasher)
+                HiResView.draw(p, rect: l.game, flight: session.flight, session: session,
+                               chase: session.chaseView && session.screen == .flight ? chase : nil, flasher: &flasher)
             } else {
                 session.bbc.render(session.flight)
                 if let img = Screen.bbcImage(session) { p.image(img, in: l.game) }
@@ -119,7 +121,7 @@ final class Screen {
             .init("THROTTLE OPEN, CLOSE", "E  W"),
             .init("ENGINE,  GEAR,  FLAPS,  BRAKES", "T  U  F  B"),
             .init("FIRE GUNS", "SPACE OR RETURN"),
-            .init("CHANGE VIEW,  GUNSIGHT", "TAB  G"),
+            .init("CHANGE VIEW,  GUNSIGHT,  CHASE VIEW", "TAB  G  C"),
             .init("PAUSE,  START AGAIN,  TITLE", "P  R  ESC"),
         ]),
         .init("CONTROLLER, CHOSEN WITH F7", rows: [
@@ -128,6 +130,7 @@ final class Screen {
             .init("ENGINE,  GEAR", "Y / TRIANGLE,  A / CROSS"),
             .init("FLAPS,  BRAKES", "D-PAD RIGHT,  L1"),
             .init("FIRE GUNS,  CHANGE VIEW", "R1,  B / CIRCLE"),
+            .init("CHASE VIEW, IN HI-RES", "D-PAD LEFT"),
             .init("PAUSE,  START AGAIN", "MENU / OPTIONS,  VIEW / SHARE"),
         ]),
     ], foot: "F6 OR ESC TO GO BACK   ·   SPACE TO FLY")

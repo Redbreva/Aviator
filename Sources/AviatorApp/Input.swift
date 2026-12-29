@@ -9,7 +9,7 @@ import GameController
 final class Input {
     // Mac virtual key codes (ANSI layout)
     enum K {
-        static let a: UInt16 = 0, s: UInt16 = 1, d: UInt16 = 2, f: UInt16 = 3, g: UInt16 = 5, b: UInt16 = 11
+        static let a: UInt16 = 0, s: UInt16 = 1, d: UInt16 = 2, f: UInt16 = 3, g: UInt16 = 5, c: UInt16 = 8, b: UInt16 = 11
         static let w: UInt16 = 13, e: UInt16 = 14, r: UInt16 = 15, t: UInt16 = 17, o: UInt16 = 31, u: UInt16 = 32
         static let p: UInt16 = 35, l: UInt16 = 37, quote: UInt16 = 39, semicolon: UInt16 = 41
         static let comma: UInt16 = 43, period: UInt16 = 47, equals: UInt16 = 24
@@ -155,6 +155,7 @@ final class Input {
             case K.r: c.restartGame = true
             case K.tab: c.viewCycle = true
             case K.g: c.toggleGunsight = true
+            case K.c: c.toggleChase = true
             default: break
             }
         }
@@ -182,6 +183,7 @@ final class Input {
                 case 7: c.toggleGunsight = true
                 case 8: c.themeToggle = true
                 case 9: c.toggleBrakes = true
+                case 13: c.toggleChase = true
                 case 14: c.toggleFlaps = true
                 default: break
                 }

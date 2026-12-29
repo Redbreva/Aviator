@@ -1,8 +1,8 @@
 # Aviator on the web
 
 The Mac game, running in a browser: the BBC picture and the Hi-Res one with its solid bridge and town, The Theme, and both frame rates, with keys or a controller.
-The flying, screens, drawing and sound are the Mac game's own source, compiled to WebAssembly and drawn on a 2D canvas. The bridge, the town, the hills and the
-trees are drawn with WebGL 2. The download is about 11.9 MB, most of it the bridge and town.
+The flying, screens, drawing and sound are the Mac game's own source, compiled to WebAssembly and drawn on a 2D canvas. The bridge, the town, the hills, the
+trees and the Spitfire in the chase view are drawn with WebGL 2. The download is about 12.2 MB, most of it the bridge and town.
 
 ```zsh
 ./web.sh build                      # puts the site in ~/Developer/Builds/Aviator-Web/site
@@ -29,7 +29,7 @@ The keys are the Mac game's. These things are different:
 - **Pause** is `P` or `F9`, as on the Mac, or `Cmd+P` on a Mac and `Ctrl+P` on Windows and Linux. The game also pauses in flight when the page loses the keyboard.
 - **Full screen** is `Cmd+Ctrl+F` or `Cmd+F` on a Mac, and `Ctrl+F` elsewhere. The browser uses `Esc` to leave full screen, so there it may need a second press to go back to the title page.
 - **The best score and settings** are kept by the browser, for this site only. Clearing the site's data deletes them.
-- **Without WebGL 2** the Hi-Res view has no bridge, town, hills or trees. The BBC picture doesn't need it.
+- **Without WebGL 2** the Hi-Res view has no bridge, town, hills or trees, and no aircraft in the chase view. The BBC picture doesn't need it.
 
 `Join.swift` can also draw the pictures that the Mac's `--snapshot` saves, and run the Mac's `--trace`, in the browser (`test_picture` and `test_trace`).
 Every line of the trace is the same as the Mac's, and the pictures are the same but for the smoothing of edges, lettering and scenery.

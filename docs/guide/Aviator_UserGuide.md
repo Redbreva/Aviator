@@ -144,7 +144,7 @@ The app opens on the title page, over a flight that flies itself. Press **Space*
 
 On the title page **F1** starts a flight, **F6** opens the controls and **F8** the briefing. **F7**, **F11** and **F12** work as in flight, and the other keys are dimmed.
 
-The **View** menu also has the display, phosphor, stick sensitivity, and full-screen options. On a Mac keyboard the F-keys may need the **fn** key held down, unless **Use F1, F2, etc. keys as standard function keys** is turned on in **System Settings › Keyboard**.
+The **View** menu also has the display, chase view, phosphor, stick sensitivity, and full-screen options. On a Mac keyboard the F-keys may need the **fn** key held down, unless **Use F1, F2, etc. keys as standard function keys** is turned on in **System Settings › Keyboard**.
 
 # Controls & Game Controllers
 
@@ -167,6 +167,7 @@ The pitch keys follow flight-sim convention: like a real control column, pushing
 | Fire guns | Space or Return (or F6) |
 | View: forward, left, right, rear | Tab (or F1) |
 | Gunsight on / off | G |
+| Chase view on / off (Hi-Res) | C |
 | Phosphor colour (BBC mode) | O (Classic, Green, Amber) |
 | Pause / resume | P (or F9) |
 | Restart the flight | R (or F10) |
@@ -184,6 +185,7 @@ Connect a DualSense or Xbox controller by Bluetooth or USB before or during play
 | LT / L2 | Throttle close (analogue) |
 | D-pad up / down | Throttle open / close |
 | D-pad right | Flaps |
+| D-pad left | Chase view on / off (Hi-Res) |
 | RB / R1 | Fire guns |
 | A / Cross | Undercarriage |
 | B / Circle | Cycle the view |
@@ -207,6 +209,7 @@ The controller rumbles when the guns fire, on touchdown, when stalling, and when
 
 - **BBC Mode 5** reproduces the original 160 × 256 screen: wireframe canopy view above and the original dashboard below, drawn with CRT scanlines. Press **O** to cycle **Classic**, **Green** (P31 monitor), and **Amber** phosphor colours.
 - **Hi-Res** redraws everything at 1024 × 768 inside a Spitfire Mk II cockpit with round dials, a rolling sky/earth artificial horizon, graduated sky, countryside terrain, tarmac runway, solid 3D Acornsville, suspension bridge, hills and trees, a smooth lake and river, top-right `NAV` aid, and a heading-up radar scope.
+- **Chase view** is a picture in the corner of the Hi-Res canopy from a camera that flies behind the Spitfire. Press **C** to show or hide it. The BBC display has no chase view.
 
 | ![BBC Mode 5](../04_bbc_climb.png) | ![Green Phosphor](../05_bbc_green.png) | ![Amber Phosphor](../06_bbc_amber.png) |
 |---|---|---|
@@ -219,7 +222,7 @@ The controller rumbles when the guns fire, on touchdown, when stalling, and when
 ## Saved Records & Settings
 
 - Your best score (Station Record) is saved in `~/Library/Application Support/Aviator/aviator_records.json`.
-- The display and the stick sensitivity are remembered between launches. Phosphor and timing choices start fresh each time.
+- The display, the chase view and the stick sensitivity are remembered between launches. Phosphor and timing choices start fresh each time.
 
 # Credits
 

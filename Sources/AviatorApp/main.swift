@@ -57,6 +57,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
            let level = StickSensitivity(rawValue: saved) { session.stickSensitivity = level }
         // Classic the first time the game is run, then the display last chosen with F12
         session.hiresMode = UserDefaults.standard.bool(forKey: "hiresMode")
+        session.chaseView = UserDefaults.standard.bool(forKey: "chaseView")
         audio.setHires(session.hiresMode)
         // A connected controller is used from the start, unless F7 last chose the keyboard
         UserDefaults.standard.register(defaults: ["controlMode": "joystick"])
@@ -105,6 +106,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         main.addItem(viewItem)
         let viewMenu = NSMenu(title: "View")
         viewMenu.addItem(withTitle: "BBC / Hi-Res Display (F12)", action: #selector(menuDisplay), keyEquivalent: "")
+        viewMenu.addItem(withTitle: "Chase View On / Off (C)", action: #selector(menuChase), keyEquivalent: "")
         viewMenu.addItem(withTitle: "Next Phosphor Colour (O)", action: #selector(menuPhosphor), keyEquivalent: "")
         viewMenu.addItem(withTitle: "Controller Stick Sensitivity (Shift+F7)", action: #selector(menuSensitivity), keyEquivalent: "")
         let fs = viewMenu.addItem(withTitle: "Toggle Full Screen", action: #selector(menuFullScreen), keyEquivalent: "f")
@@ -124,6 +126,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     @objc func menuPause() { session.functionKey(9) }
     @objc func menuTitle() { if session.screen != .title { session.escape() } }
     @objc func menuDisplay() { session.functionKey(12) }
+    @objc func menuChase() { session.toggleChase() }
     @objc func menuPhosphor() { session.cyclePhosphor() }
     @objc func menuFullScreen() { window.toggleFullScreen(nil) }
 
@@ -238,12 +241,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             case .hiresChanged(let on):
                 audio.setHires(on)
                 UserDefaults.standard.set(on, forKey: "hiresMode")
+            case .chaseChanged(let on): UserDefaults.standard.set(on, forKey: "chaseView")
             case .rumble(let lo, let hi, let ms): input.rumble(low: lo, high: hi, ms: ms)
             }
         }
         // The engine is silent while paused and away from the cockpit
         if session.paused || session.screen != .flight { audio.silence() }
         if session.screen == .title { screen.titleFlight.step(dt) }
+        if session.screen == .flight && !session.paused { screen.chase.follow(session.flight, dt) }
     }
 }
 

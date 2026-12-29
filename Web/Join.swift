@@ -17,6 +17,7 @@ class Player {
         let settings = UserDefaults.standard
         if let saved = settings.string(forKey: "stickSensitivity"), let level = StickSensitivity(rawValue: saved) { session.stickSensitivity = level }
         session.hiresMode = settings.bool(forKey: "hiresMode")
+        session.chaseView = settings.bool(forKey: "chaseView")
         audio.setHires(session.hiresMode)
         if settings.string(forKey: "controlMode") == nil { settings.set("joystick", forKey: "controlMode") }
         session.useController = controllerSession.isJoystickActive
@@ -80,7 +81,7 @@ extension AppDelegate: PaintedGame {
     /// 0 the score, 1 the height in feet, 2 the airspeed, 3 the aliens left, 4 the title page, a flight or its end, 8 the engine, 9 the gear,
     /// 10 the flaps, 11 the brakes, 12 the throttle, 13 the frames a second, 14 the window looked through, 15 which page is over the title,
     /// 16 The Theme, 17 the gunsight, 18 the elevator, 19 the rudder, 20 the monitor, 21 the best score, 22 the stick's sensitivity, 23
-    /// whether a controller is used.
+    /// whether a controller is used, 24 the chase view.
     func testState(_ which: Int32) -> Double {
         let f = session.flight
         switch which {
@@ -108,6 +109,7 @@ extension AppDelegate: PaintedGame {
         case 21: return Double(session.highScore)
         case 22: return Double(StickSensitivity.allCases.firstIndex(of: session.stickSensitivity)!)
         case 23: return session.useController ? 1 : 0
+        case 24: return session.chaseView ? 1 : 0
         default: return 0
         }
     }

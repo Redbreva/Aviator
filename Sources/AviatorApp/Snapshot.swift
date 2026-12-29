@@ -151,6 +151,30 @@ enum Snapshot {
         s.flight.showScoreBanner("SUSPENSION BRIDGE APPROACH", 60)
         s.flight.updateMatrices()
         shoot(s, "10_hires_bridge")
+
+        // The chase view: parked, and turning away after take-off
+        s = Session(recordsURL: nil)
+        s.flight.random = { 0.5 }
+        (s.hiresMode, s.chaseView) = (true, true)
+        func chased(_ frames: Int, _ controls: (Int) -> FlightControls) {
+            fly(s, frames) { n in
+                screen.chase.follow(s.flight, 1.0 / 60)
+                return controls(n)
+            }
+        }
+        chased(200) { _ in FlightControls() }
+        shoot(s, "15_chase_runway")
+        chased(790) { n in
+            var c = FlightControls()
+            if n == 3 { c.toggleEngine = true }
+            if n == 6 { c.toggleBrakes = true }
+            if n >= 10 && n < 200 { c.throttleUp = 1 }
+            if n >= 250 && n < 300 { c.elevator = 0.6 }
+            if n == 420 { c.toggleGear = true }
+            if n >= 700 && n < 740 { c.aileron = 0.6 }
+            return c
+        }
+        shoot(s, "16_chase_turn")
     }
 }
 

@@ -1,6 +1,16 @@
 import AppKit
 import AviatorCore
 
+/// How a view of the world is laid out, in points of the 1024 x 768 picture from its own top left corner: where straight ahead is,
+/// how far to the side something is when it is as far across as it is away, and the size of the whole.
+struct Lens {
+    var cx: Double, cy: Double, fovX: Double, fovY: Double, width: Double, height: Double
+    /// The smallest an alien is drawn, and how heavy lines are
+    var least = 7.0, line = 1.0
+    static let cockpit = Lens(cx: 512, cy: 288, fovX: 1638.4, fovY: 1536, width: 1024, height: 480)
+    static let chase = Lens(cx: 152, cy: 95, fovX: 300, fovY: 300, width: 304, height: 190, least: 2.5, line: 0.6)
+}
+
 /// Next-gen Hi-Res Spitfire Mk.II 3D Canopy & Cockpit Dashboard (1024×768 logical).
 /// Preserves exact 6502/Rust 3D projection geometry while rendering a graduated sky,
 /// sunlit countryside grass, asphalt Runway 36, color-coded landmarks, and a
@@ -54,96 +64,22 @@ enum HiResView {
 
     // MARK: - Main Entry
 
-    static func draw(_ p: Painter, rect game: CGRect, flight f: FlightModel, session: Session, flasher: inout Int) {
+    /// `chase` is the camera behind the Spitfire, when its picture is to be shown in the corner.
+    static func draw(_ p: Painter, rect game: CGRect, flight f: FlightModel, session: Session, chase: ChaseCamera? = nil, flasher: inout Int) {
         flasher = (flasher + 1) % 3600
         let s = game.width / hiW
         let ctx = p.ctx
         let ph = session.phosphor
         func map(_ x: Double, _ y: Double) -> CGPoint { CGPoint(x: game.minX + CGFloat(x) * s, y: game.minY + CGFloat(y) * s) }
-        func mapPt(_ pt: (Double, Double)) -> CGPoint { map(pt.0, pt.1) }
         func tint(_ c: RGB) -> CGColor { Painter.color(ph.tint(c)) }
-        let mid = max(1.6 * s, 1)
+        let (_, pitch, roll) = (Projection.pitchAndRoll(f).pitchRad, Projection.pitchAndRoll(f).pitch, Projection.pitchAndRoll(f).roll)
 
         // ==== 1. OUTSIDE CANOPY (y = 0..480) ====
         let canopyRect = CGRect(x: game.minX, y: game.minY, width: game.width, height: canopyH * s)
         ctx.saveGState()
         ctx.clip(to: canopyRect)
 
-        drawSkyAndCountryside(ctx, p: p, game: game, s: s, flight: f, phosphor: ph)
-        draw3DGroundPatchwork(ctx, flight: f, mapPt: mapPt, phosphor: ph)
-        drawRiverAndLake(ctx, s: s, flight: f, mapPt: mapPt, phosphor: ph)
-        drawRunwayTarmacAndMarkings(ctx, p: p, s: s, flight: f, mapPt: mapPt, phosphor: ph)
-
-        // Horizon atmospheric haze hairline (drawn behind 3D buildings & terrain structures)
-        let cx = 512.0, cy = 288.0, fovX = 1638.4, fovY = 1536.0
-        let (_, pitch, roll) = (Projection.pitchAndRoll(f).pitchRad, Projection.pitchAndRoll(f).pitch, Projection.pitchAndRoll(f).roll)
-        let (ux, uy, uz) = Projection.cameraUpVector(f)
-        let hA = ux / fovX, hB = -uy / fovY, hC = uz
-        let hLen = hypot(hA, hB)
-        if hLen > 1e-6 {
-            let nuX = hA / hLen, nuY = hB / hLen
-            let tx = -nuY, ty = nuX
-            let hOff = -hC / hLen
-            let hx = cx + nuX * hOff, hy = cy + nuY * hOff
-            if let (x0, y0, x1, y1) = Projection.clipLine(hx - 1400 * tx, hy - 1400 * ty,
-                                                             hx + 1400 * tx, hy + 1400 * ty,
-                                                             0, 0, 1023, 479) {
-                p.line(map(x0, y0), map(x1, y1), max(1.4 * s, 1), tintCol(215, 232, 245, 0.72, phosphor: ph))
-            }
-        }
-
-        drawColoredWorldObjects(ctx, p: p, s: s, flight: f, mapPt: mapPt, phosphor: ph)
-        let dots = max(1, abs(ctx.userSpaceToDeviceSpaceTransform.a))
-        if let scenery = SceneryRenderer.shared?.image(f, phosphor: ph, width: Int((canopyRect.width * dots).rounded()),
-                                                       height: Int((canopyRect.height * dots).rounded())) {
-            drawImageFlipped(ctx, scenery, in: canopyRect, smooth: true)
-        }
-
-        // Tracer Bullets (.303 glowing incandescent slugs)
-        for b in f.bullets {
-            let (bx, by, bz) = f.matrices.worldToBody(Double(b.x - f.xPlane), Double(b.y - f.yPlane), Double(b.z - f.zPlane))
-            if bz > 10 {
-                let sx = cx + fovX * (Double(bx) / Double(bz)), sy = cy - fovY * (Double(by) / Double(bz))
-                if sx >= 0 && sx < 1024 && sy >= 0 && sy < 480 {
-                    let pt = map(sx, sy)
-                    p.circleFilled(pt, 5.5 * s, tintCol(255, 160, 40, 0.35, phosphor: ph))
-                    p.circleFilled(pt, 2.8 * s, tintCol(255, 200, 60, 0.95, phosphor: ph))
-                    p.circleFilled(pt, 1.3 * s, tintCol(255, 250, 230, 1.0, phosphor: ph))
-                }
-            }
-        }
-
-        // Aliens (The Theme — shaded metallic emerald plasma craft)
-        if f.themeActive {
-            for a in f.aliens where a.isAlive {
-                let yawAng = Double(Projection.viewTurn(f)) * 2.0 * Double.pi / 65536.0
-                let (bx0, by0, bz0) = f.matrices.worldToBody(Double(a.x - f.xPlane), Double(a.y - f.yPlane), Double(a.z - f.zPlane))
-                let ax = yawAng == 0 ? Double(bx0) : Double(bx0) * cos(yawAng) + Double(bz0) * sin(yawAng)
-                let az = yawAng == 0 ? Double(bz0) : -Double(bx0) * sin(yawAng) + Double(bz0) * cos(yawAng)
-                let ay = Double(by0)
-                if az > 20 {
-                    let asx = cx + fovX * (ax / az), asy = cy - fovY * (ay / az)
-                    if asx >= -120 && asx < 1144 && asy >= -120 && asy < 600 {
-                        let size = max((1024.0 * Double(a.scale) * 16.0) / az, 7.0)
-                        let pts = [map(asx, asy - size * 0.72), map(asx + size * 1.15, asy),
-                                   map(asx, asy + size * 0.72), map(asx - size * 1.15, asy)]
-                        ctx.saveGState()
-                        ctx.beginPath()
-                        ctx.move(to: pts[0]); pts.dropFirst().forEach { ctx.addLine(to: $0) }; ctx.closePath()
-                        ctx.setFillColor(tintCol(24, 145, 76, 0.55, phosphor: ph))
-                        ctx.fillPath()
-                        ctx.beginPath()
-                        ctx.move(to: pts[0]); pts.dropFirst().forEach { ctx.addLine(to: $0) }; ctx.closePath()
-                        ctx.setStrokeColor(tintCol(90, 255, 140, 0.98, phosphor: ph))
-                        ctx.setLineWidth(mid)
-                        ctx.strokePath()
-                        // Upper glowing cockpit dome & warm amber core
-                        p.circleFilled(map(asx, asy), max(CGFloat(size * 0.24) * s, 2 * s), tintCol(255, 220, 75, 0.9, phosphor: ph))
-                        ctx.restoreGState()
-                    }
-                }
-            }
-        }
+        drawOutside(ctx, p: p, s: s, flight: f, lens: .cockpit, map: map, phosphor: ph)
 
         // Spitfire canopy metallic framing, glass sheen & reflector gunsight
         drawCanopyFrame(ctx, p: p, game: game, s: s, phosphor: ph)
@@ -153,6 +89,7 @@ enum HiResView {
 
         // Non-overlapping sleek translucent HUD badges
         drawCanopyHUD(ctx, p: p, s: s, flight: f, flasher: flasher, map: map, tint: tint, phosphor: ph)
+        if let chase { drawChaseView(ctx, p: p, s: s, flight: f, chase: chase, map: map, phosphor: ph) }
 
         ctx.restoreGState() // End canopy clip
 
@@ -184,11 +121,121 @@ enum HiResView {
         ctx.restoreGState()
     }
 
+    // MARK: - Everything Outside, from the Cockpit or the Chase Camera
+
+    /// `f` says where it is seen from, and what is in the air. With an aircraft, that is drawn in it too.
+    private static func drawOutside(_ ctx: CGContext, p: Painter, s: CGFloat, flight f: FlightModel, lens: Lens, aircraft: ChaseCamera.Aircraft? = nil,
+                                    map: (Double, Double) -> CGPoint, phosphor ph: Phosphor) {
+        func mapPt(_ pt: (Double, Double)) -> CGPoint { map(pt.0, pt.1) }
+        let (cx, cy, fovX, fovY) = (lens.cx, lens.cy, lens.fovX, lens.fovY)
+        let all = CGRect(origin: map(0, 0), size: CGSize(width: CGFloat(lens.width) * s, height: CGFloat(lens.height) * s))
+        let line = s * CGFloat(lens.line)
+
+        drawSkyAndCountryside(ctx, p: p, all: all, s: s, flight: f, lens: lens, map: map, phosphor: ph)
+        draw3DGroundPatchwork(ctx, flight: f, lens: lens, mapPt: mapPt, phosphor: ph)
+        drawRiverAndLake(ctx, s: line, flight: f, lens: lens, mapPt: mapPt, phosphor: ph)
+        drawRunwayTarmacAndMarkings(ctx, p: p, s: s, flight: f, lens: lens, mapPt: mapPt, phosphor: ph)
+
+        // Horizon atmospheric haze hairline (drawn behind 3D buildings & terrain structures)
+        let (ux, uy, uz) = Projection.cameraUpVector(f)
+        let hA = ux / fovX, hB = -uy / fovY, hC = uz
+        let hLen = hypot(hA, hB)
+        if hLen > 1e-6 {
+            let nuX = hA / hLen, nuY = hB / hLen
+            let tx = -nuY, ty = nuX
+            let hOff = -hC / hLen
+            let hx = cx + nuX * hOff, hy = cy + nuY * hOff
+            if let (x0, y0, x1, y1) = Projection.clipLine(hx - 1400 * tx, hy - 1400 * ty,
+                                                             hx + 1400 * tx, hy + 1400 * ty,
+                                                             0, 0, lens.width - 1, lens.height - 1) {
+                p.line(map(x0, y0), map(x1, y1), max(1.4 * line, 1), tintCol(215, 232, 245, 0.72, phosphor: ph))
+            }
+        }
+
+        drawColoredWorldObjects(ctx, p: p, s: line, flight: f, lens: lens, mapPt: mapPt, phosphor: ph)
+        // What the aircraft would hide has to be there before it
+        if aircraft != nil { drawTracersAndAliens(ctx, p: p, s: line, flight: f, lens: lens, map: map, phosphor: ph) }
+        let dots = max(1, abs(ctx.userSpaceToDeviceSpaceTransform.a))
+        if let scenery = SceneryRenderer.shared?.image(f, lens: lens, aircraft: aircraft, phosphor: ph, width: Int((all.width * dots).rounded()),
+                                                       height: Int((all.height * dots).rounded())) {
+            drawImageFlipped(ctx, scenery, in: all, smooth: true)
+        }
+        if aircraft == nil { drawTracersAndAliens(ctx, p: p, s: s, flight: f, lens: lens, map: map, phosphor: ph) }
+    }
+
+    private static func drawTracersAndAliens(_ ctx: CGContext, p: Painter, s: CGFloat, flight f: FlightModel, lens: Lens,
+                                             map: (Double, Double) -> CGPoint, phosphor ph: Phosphor) {
+        let (cx, cy, fovX, fovY) = (lens.cx, lens.cy, lens.fovX, lens.fovY)
+        let mid = max(1.6 * s, 1)
+
+        // Tracer Bullets (.303 glowing incandescent slugs)
+        for b in f.bullets {
+            let (bx, by, bz) = f.matrices.worldToBody(Double(b.x - f.xPlane), Double(b.y - f.yPlane), Double(b.z - f.zPlane))
+            if bz > 10 {
+                let sx = cx + fovX * (Double(bx) / Double(bz)), sy = cy - fovY * (Double(by) / Double(bz))
+                if sx >= 0 && sx < lens.width && sy >= 0 && sy < lens.height {
+                    let pt = map(sx, sy)
+                    p.circleFilled(pt, 5.5 * s, tintCol(255, 160, 40, 0.35, phosphor: ph))
+                    p.circleFilled(pt, 2.8 * s, tintCol(255, 200, 60, 0.95, phosphor: ph))
+                    p.circleFilled(pt, 1.3 * s, tintCol(255, 250, 230, 1.0, phosphor: ph))
+                }
+            }
+        }
+
+        // Aliens (The Theme — shaded metallic emerald plasma craft)
+        if f.themeActive {
+            for a in f.aliens where a.isAlive {
+                let yawAng = Double(Projection.viewTurn(f)) * 2.0 * Double.pi / 65536.0
+                let (bx0, by0, bz0) = f.matrices.worldToBody(Double(a.x - f.xPlane), Double(a.y - f.yPlane), Double(a.z - f.zPlane))
+                let ax = yawAng == 0 ? Double(bx0) : Double(bx0) * cos(yawAng) + Double(bz0) * sin(yawAng)
+                let az = yawAng == 0 ? Double(bz0) : -Double(bx0) * sin(yawAng) + Double(bz0) * cos(yawAng)
+                let ay = Double(by0)
+                if az > 20 {
+                    let asx = cx + fovX * (ax / az), asy = cy - fovY * (ay / az)
+                    if asx >= -120 && asx < lens.width + 120 && asy >= -120 && asy < lens.height + 120 {
+                        let size = max((1024.0 * (lens.fovX / 1638.4) * Double(a.scale) * 16.0) / az, lens.least)
+                        let pts = [map(asx, asy - size * 0.72), map(asx + size * 1.15, asy),
+                                   map(asx, asy + size * 0.72), map(asx - size * 1.15, asy)]
+                        ctx.saveGState()
+                        ctx.beginPath()
+                        ctx.move(to: pts[0]); pts.dropFirst().forEach { ctx.addLine(to: $0) }; ctx.closePath()
+                        ctx.setFillColor(tintCol(24, 145, 76, 0.55, phosphor: ph))
+                        ctx.fillPath()
+                        ctx.beginPath()
+                        ctx.move(to: pts[0]); pts.dropFirst().forEach { ctx.addLine(to: $0) }; ctx.closePath()
+                        ctx.setStrokeColor(tintCol(90, 255, 140, 0.98, phosphor: ph))
+                        ctx.setLineWidth(mid)
+                        ctx.strokePath()
+                        // Upper glowing cockpit dome & warm amber core
+                        p.circleFilled(map(asx, asy), max(CGFloat(size * 0.24) * s, 2 * s), tintCol(255, 220, 75, 0.9, phosphor: ph))
+                        ctx.restoreGState()
+                    }
+                }
+            }
+        }
+    }
+
+    /// The view from behind the Spitfire, in a frame in the corner of the canopy.
+    private static func drawChaseView(_ ctx: CGContext, p: Painter, s: CGFloat, flight f: FlightModel, chase: ChaseCamera,
+                                      map: (Double, Double) -> CGPoint, phosphor ph: Phosphor) {
+        let lens = Lens.chase, corner = map(1010 - lens.width, 464 - lens.height)
+        let r = CGRect(origin: corner, size: CGSize(width: CGFloat(lens.width) * s, height: CGFloat(lens.height) * s))
+        func inside(_ x: Double, _ y: Double) -> CGPoint { CGPoint(x: corner.x + CGFloat(x) * s, y: corner.y + CGFloat(y) * s) }
+        p.rectFilled(r.insetBy(dx: -3 * s, dy: -3 * s), tintCol(28, 32, 40, 1, phosphor: ph), radius: 8 * s)
+        ctx.saveGState()
+        ctx.addPath(CGPath(roundedRect: r, cornerWidth: 6 * s, cornerHeight: 6 * s, transform: nil))
+        ctx.clip()
+        let (eye, aircraft) = chase.shot(of: f)
+        drawOutside(ctx, p: p, s: s, flight: eye, lens: lens, aircraft: aircraft, map: inside, phosphor: ph)
+        ctx.restoreGState()
+        p.rectStroke(r, max(1.4 * s, 1), tintCol(118, 126, 142, 0.9, phosphor: ph), radius: 6 * s)
+    }
+
     // MARK: - 3D Canopy Sky, Clouds, Ground & Runway
 
-    private static func drawSkyAndCountryside(_ ctx: CGContext, p: Painter, game: CGRect, s: CGFloat,
-                                              flight f: FlightModel, phosphor ph: Phosphor) {
-        let cx = 512.0, cy = 288.0, fovX = 1638.4, fovY = 1536.0
+    private static func drawSkyAndCountryside(_ ctx: CGContext, p: Painter, all: CGRect, s: CGFloat, flight f: FlightModel, lens: Lens,
+                                              map: (Double, Double) -> CGPoint, phosphor ph: Phosphor) {
+        let (cx, cy, fovX, fovY) = (lens.cx, lens.cy, lens.fovX, lens.fovY)
         let (ux, uy, uz) = Projection.cameraUpVector(f)
         let hA = ux / fovX, hB = -uy / fovY, hC = uz
         let hLen = hypot(hA, hB)
@@ -196,8 +243,7 @@ enum HiResView {
         // Pure vertical climb/dive fallback
         if hLen < 1e-5 {
             let skyTop = uz >= 0
-            p.rectFilled(CGRect(x: game.minX, y: game.minY, width: game.width, height: canopyH * s),
-                         skyTop ? tintCol(14, 42, 108, 1, phosphor: ph) : tintCol(46, 94, 38, 1, phosphor: ph))
+            p.rectFilled(all, skyTop ? tintCol(14, 42, 108, 1, phosphor: ph) : tintCol(46, 94, 38, 1, phosphor: ph))
             return
         }
 
@@ -206,12 +252,20 @@ enum HiResView {
         let hx = cx + nuX * hOff, hy = cy + nuY * hOff
         let exactAngle = atan2(nuX, -nuY)
 
-        let hScreen = CGPoint(x: game.minX + CGFloat(hx) * s, y: game.minY + CGFloat(hy) * s)
+        let hScreen = map(hx, hy)
+        // The sizes below are for the cockpit's lens
+        let s = s * CGFloat(lens.fovY / Lens.cockpit.fovY)
         ctx.saveGState()
         ctx.translateBy(x: hScreen.x, y: hScreen.y)
         ctx.rotate(by: CGFloat(exactAngle))
 
         let extent: CGFloat = 3400 * s
+        // Nearly straight up or down, the horizon is so far off that neither gradient reaches here
+        if hypot(hx - cx, hy - cy) > 1800 * lens.fovY / Lens.cockpit.fovY {
+            ctx.setFillColor(uz >= 0 ? tintCol(10, 28, 78, 1, phosphor: ph) : tintCol(24, 60, 22, 1, phosphor: ph))
+            let reach = CGFloat(hypot(hx - cx, hy - cy) + lens.width) * s * CGFloat(Lens.cockpit.fovY / lens.fovY)
+            ctx.fill(CGRect(x: -reach, y: -reach, width: 2 * reach, height: 2 * reach))
+        }
         let skyGradH: CGFloat = 1280 * s
         let gndGradH: CGFloat = 1150 * s
 
@@ -268,12 +322,12 @@ enum HiResView {
     }
 
     /// Subtle 3D world-locked pasture patchwork on y = 0 so low-altitude ground speed and altitude read immediately.
-    private static func draw3DGroundPatchwork(_ ctx: CGContext, flight f: FlightModel,
+    private static func draw3DGroundPatchwork(_ ctx: CGContext, flight f: FlightModel, lens: Lens,
                                               mapPt: ((Double, Double)) -> CGPoint, phosphor ph: Phosphor) {
         let step = 2048.0
         let snapX = floor(Double(f.xPlane) / step) * step
         let snapZ = floor(Double(f.zPlane) / step) * step
-        let cx = 512.0, cy = 288.0, fovX = 1638.4, fovY = 1536.0
+        let (cx, cy, fovX, fovY) = (lens.cx, lens.cy, lens.fovX, lens.fovY)
         for gx in -5...5 {
             for gz in -5...5 {
                 let ix = Int(round((snapX / step))) + gx
@@ -297,9 +351,9 @@ enum HiResView {
     }
 
     /// Draws filled charcoal tarmac for Runway 36 (Object 1) plus threshold & verge markings.
-    private static func drawRunwayTarmacAndMarkings(_ ctx: CGContext, p: Painter, s: CGFloat, flight f: FlightModel,
+    private static func drawRunwayTarmacAndMarkings(_ ctx: CGContext, p: Painter, s: CGFloat, flight f: FlightModel, lens: Lens,
                                                     mapPt: ((Double, Double)) -> CGPoint, phosphor ph: Phosphor) {
-        let cx = 512.0, cy = 288.0, fovX = 1638.4, fovY = 1536.0
+        let (cx, cy, fovX, fovY) = (lens.cx, lens.cy, lens.fovX, lens.fovY)
         let ox = Double(WorldData.objectX(1)), oy = Double(WorldData.objectY(1)), oz = Double(WorldData.objectZ(1))
 
         // Gravel shoulder verge around Runway 36
@@ -335,10 +389,10 @@ enum HiResView {
         }
     }
 
-    private static func drawColoredWorldObjects(_ ctx: CGContext, p: Painter, s: CGFloat, flight f: FlightModel,
+    private static func drawColoredWorldObjects(_ ctx: CGContext, p: Painter, s: CGFloat, flight f: FlightModel, lens: Lens,
                                                 mapPt: ((Double, Double)) -> CGPoint, phosphor ph: Phosphor) {
-        let cx = 512.0, cy = 288.0, fovX = 1638.4, fovY = 1536.0
-        let segs = Projection.wireframeByObject(f, cx: cx, cy: cy, fovX: fovX, fovY: fovY, xmax: 1023, ymax: 479)
+        let (cx, cy, fovX, fovY) = (lens.cx, lens.cy, lens.fovX, lens.fovY)
+        let segs = Projection.wireframeByObject(f, cx: cx, cy: cy, fovX: fovX, fovY: fovY, xmax: lens.width - 1, ymax: lens.height - 1)
         let thinW = max(1.3 * s, 1), boldW = max(2.1 * s, 1.2)
 
         for seg in segs {
@@ -369,9 +423,9 @@ enum HiResView {
 
     // MARK: - Filled Lake & River
 
-    private static func drawRiverAndLake(_ ctx: CGContext, s: CGFloat, flight f: FlightModel,
+    private static func drawRiverAndLake(_ ctx: CGContext, s: CGFloat, flight f: FlightModel, lens: Lens,
                                          mapPt: ((Double, Double)) -> CGPoint, phosphor ph: Phosphor) {
-        let cx = 512.0, cy = 288.0, fovX = 1638.4, fovY = 1536.0
+        let (cx, cy, fovX, fovY) = (lens.cx, lens.cy, lens.fovX, lens.fovY)
         let waterFill = tintCol(32, 108, 182, 0.90, phosphor: ph)
         let bankStroke = tintCol(110, 192, 242, 0.65, phosphor: ph)
 
@@ -387,7 +441,7 @@ enum HiResView {
         func bank(_ worldPts: [(Double, Double, Double)]) {
             var end: (Double, Double)?
             for (a, b) in zip(worldPts, worldPts.dropFirst()) {
-                if let l = Projection.projectLine3D(a, b, flight: f, cx: cx, cy: cy, fovX: fovX, fovY: fovY, xmax: 1023, ymax: 479) {
+                if let l = Projection.projectLine3D(a, b, flight: f, cx: cx, cy: cy, fovX: fovX, fovY: fovY, xmax: lens.width - 1, ymax: lens.height - 1) {
                     if end.map({ abs($0.0 - l.0) + abs($0.1 - l.1) < 0.01 }) != true { banks.move(to: mapPt((l.0, l.1))) }
                     banks.addLine(to: mapPt((l.2, l.3)))
                     end = (l.2, l.3)

@@ -31,6 +31,10 @@ The game logic is a reconstruction based on Mark Moxon's fully documented disass
 |---|---|
 | ![Hi-Res title page](docs/11_hires_title.png) | ![Controls page](docs/13_controls.png) |
 
+| Chase View on the Runway (Hi-Res, `C`) | Chase View in a Turn |
+|---|---|
+| ![Chase view on the runway](docs/15_chase_runway.png) | ![Chase view in a turn](docs/16_chase_turn.png) |
+
 ## Downloads
 
 | Release | What | Files |
@@ -97,6 +101,7 @@ Flying is unchanged.
 - **Two Display Modes (`F12`)**:
   - **BBC Mode 5**: the 160×256 split screen of the original — wireframe canopy view above, the decoded dashboard below — with CRT scanlines and **Classic / Green / Amber** phosphor (`O`).
   - **Hi-Res Cockpit**: a 1024×768 Spitfire Mk.II cockpit with a graduated atmospheric sky, green countryside, asphalt Runway 36 tarmac, a solid 3D Acornsville and suspension bridge, hills and trees, a smooth river and lake, a blind-flying Six-Pack with sky/earth Artificial Horizon, rotating compass rose, VSI, turn & slip, 3D throttle lever, control-position monitor, fuel/RPM bars, and a 25-mile tactical radar.
+- **Chase View (`C`, Hi-Res only)**: a picture in the corner of the canopy from a camera that flies behind the Spitfire. The aircraft is a full 3D model: its wheels go up and down, it sits on its tail when slow on the ground, and it casts a shadow. It is off until you ask for it, and the game remembers your choice. It came after v2.14, so that download does not have it. The flaps, rudder and other control surfaces don't move.
 - **The Flight Model**: six degrees of freedom, air density falling with height, stalls with a wing drop, undercarriage and flaps drag, high-g warning, brakes, and refuelling when parked on the runway.
 - **Skill Scoring**: under the suspension bridge (+250), down Acornsville High Street (+200), a runway landing after climbing above 512 ft (+150), or a landing in a field (+50).
 - **The Theme**: fire your guns while parked on the runway (engine off, brakes on) and eight aliens land, feed and grow, then fly at Acornsville. Shoot them all for a wave bonus; each new wave is faster.
@@ -112,7 +117,7 @@ Flying is unchanged.
 - **Throttle**: `E` open, `W` close
 - **Engine / Gear / Flaps / Brakes**: `T` / `U` / `F` / `B`
 - **Fire Guns**: `Space` or `Return`
-- **View (forward, left, right, rear)**: `Tab` · **Gunsight on/off**: `G`
+- **View (forward, left, right, rear)**: `Tab` · **Gunsight on/off**: `G` · **Chase view on/off (Hi-Res)**: `C`
 - **Pause**: `P` or `F9` · **Restart**: `R` or `F10` · **Title page**: `Esc`
 - **On the title page**: `Space`, `Return` or `F1` starts a flight, `F6` controls, `F8` briefing
 - **Display**: `F12` BBC / Hi-Res, `O` phosphor colour, `F11` 12.5 / 60 fps, `Cmd+Ctrl+F` full screen
@@ -122,7 +127,7 @@ Flying is unchanged.
   - `RT` / `R2`: throttle open · `LT` / `L2`: throttle close · D-pad up / down: throttle open / close
   - `RB` / `R1`: fire guns
   - `A` / `Cross`: gear · `B` / `Circle`: view · `X` / `Square`: centre rudder · `Y` / `Triangle`: engine
-  - `LB` / `L1`: brakes · D-pad right: flaps
+  - `LB` / `L1`: brakes · D-pad right: flaps · D-pad left: chase view
   - Left-stick click: gunsight · Right-stick click: The Theme
   - `Menu` / `Options`: pause · `View` / `Create` / touchpad: restart
 
@@ -166,9 +171,9 @@ The v1.0 Python and Rust source is kept at the [`v1.0`](../../tree/v1.0) tag.
 |---|---|
 | `Sources/AviatorCore/` | The game: flight model (`FlightModel.swift`), world (`WorldData.swift`), BBC screen, dashboard and font (`BBCRenderer.swift`, `DashboardROM.swift`, `BBCFont.swift`), sound (`SoundSynth.swift`), the session (`Session.swift`) and the scripted trace (`Trace.swift`) |
 | `Sources/AviatorApp/` | The Mac app: window, Hi-Res view, input, audio and `--snapshot` |
-| `Sources/AviatorApp/Resources/` | The Hi-Res bridge and town |
+| `Sources/AviatorApp/Resources/` | The Hi-Res bridge, town and Spitfire |
 | `Web/` | The web version: how it is built, and the few files it adds |
-| `Blender/` | The models of the bridge and town, and the scripts that build and export them |
+| `Blender/` | The models of the bridge, town and Spitfire, and the scripts that build and export them |
 | `Tests/AviatorCoreTests/` | The tests |
 | `assets/` | The app icon |
 | `docs/` | The gallery pictures, and `guide/` (the user guide's source) |
