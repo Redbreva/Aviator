@@ -1,6 +1,6 @@
 ---
 title: Aviator
-subtitle: macOS Native Edition — Version 2.14
+subtitle: macOS Native Edition — Version 2.15
 cover: ../03_hires_climb.png
 cover_alt: Climbing out in Hi-Res mode
 palette: 1F3B5C 3C6E9F E4EDF6
@@ -146,6 +146,13 @@ On the title page **F1** starts a flight, **F6** opens the controls and **F8** t
 
 The **View** menu also has the display, chase view, phosphor, stick sensitivity, and full-screen options. On a Mac keyboard the F-keys may need the **fn** key held down, unless **Use F1, F2, etc. keys as standard function keys** is turned on in **System Settings › Keyboard**.
 
+## The Chase View
+
+In Hi-Res, press **C** for a picture of your Spitfire from behind, in the corner of the canopy, and **C** again to hide it. The game remembers whether you had it on. The BBC display has no chase view.
+
+| ![The chase view on the runway](../15_chase_runway.png) | ![The chase view in a turn](../16_chase_turn.png) |
+|---|---|
+
 # Controls & Game Controllers
 
 ## Keyboard
@@ -209,7 +216,6 @@ The controller rumbles when the guns fire, on touchdown, when stalling, and when
 
 - **BBC Mode 5** reproduces the original 160 × 256 screen: wireframe canopy view above and the original dashboard below, drawn with CRT scanlines. Press **O** to cycle **Classic**, **Green** (P31 monitor), and **Amber** phosphor colours.
 - **Hi-Res** redraws everything at 1024 × 768 inside a Spitfire Mk II cockpit with round dials, a rolling sky/earth artificial horizon, graduated sky, countryside terrain, tarmac runway, solid 3D Acornsville, suspension bridge, hills and trees, a smooth lake and river, top-right `NAV` aid, and a heading-up radar scope.
-- **Chase view** is a picture in the corner of the Hi-Res canopy from a camera that flies behind the Spitfire. Press **C** to show or hide it. The BBC display has no chase view.
 
 | ![BBC Mode 5](../04_bbc_climb.png) | ![Green Phosphor](../05_bbc_green.png) | ![Amber Phosphor](../06_bbc_amber.png) |
 |---|---|---|

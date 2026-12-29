@@ -1,8 +1,8 @@
-# Aviator (for macOS and the web) — v2.14
+# Aviator (for macOS and the web) — v2.15
 
 A recreation of **Geoff Crammond's 1983 BBC Micro flight simulator *Aviator*** (Acornsoft). There are two versions, made from the same source:
 
-- **macOS:** a native app, built in Swift with **AppKit**, **Metal**, **AVFoundation**, **GameController** and **CoreHaptics**. [Download it](https://github.com/Redbreva/Aviator/releases/latest) (about 25 MB).
+- **macOS:** a native app, built in Swift with **AppKit**, **Metal**, **AVFoundation**, **GameController** and **CoreHaptics**. [Download it](https://github.com/Redbreva/Aviator/releases/latest) (about 28 MB).
 - **Web:** the same game in a browser, on a Mac, Windows or Linux computer. You build it yourself: see [Web/README.md](Web/README.md).
 
 Fly a Supermarine Spitfire Mk II from Runway 36 over Acornsville, the lake, the river and the suspension bridge, score skill points for low flying, and take on **The Theme** — the alien invasion hidden in the original. Play in an authentic **BBC Mode 5** split screen with CRT scanlines and classic, green or amber phosphor, or switch to a **Hi-Res vector cockpit** at any time with `F12`.
@@ -39,7 +39,8 @@ The game logic is a reconstruction based on Mark Moxon's fully documented disass
 
 | Release | What | Files |
 |---|---|---|
-| **v2.14** | Solid 3D scenery and a new title page (this code) | `Aviator-v2.14-macOS-arm64.dmg` / `.zip` |
+| **v2.15** | Chase view of the Spitfire (this code) | `Aviator-v2.15-macOS-arm64.dmg` / `.zip` |
+| **v2.14** | Solid 3D scenery and a new title page | `Aviator-v2.14-macOS-arm64.dmg` / `.zip` |
 | **v2.13** | Standard window and a remembered display | `Aviator-v2.13-macOS-arm64.dmg` / `.zip` |
 | **v2.12** | Controller pause and a new icon | `Aviator-v2.12-macOS-arm64.dmg` / `.zip` |
 | **v2.11** | Restyled function-key strip | `Aviator-v2.11-macOS-arm64.dmg` / `.zip` |
@@ -49,7 +50,15 @@ The game logic is a reconstruction based on Mark Moxon's fully documented disass
 
 Both are on the [Releases](../../releases) page. The app is ad hoc signed, not notarised: the first time, right-click **Aviator.app** and choose **Open** (or allow it in **System Settings › Privacy & Security**).
 
-## What's New in v2.14
+## What's New in v2.15
+
+- **A chase view**: press `C` in Hi-Res for a picture of your Spitfire from behind, in the corner of the canopy. On a controller it is the D-pad's left, and it is in the View menu too. The game remembers whether you had it on.
+- **The aircraft is a full 3D model**: its wheels swing up and down, the propeller turns, it sits on its tail when slow on the ground, and it casts a shadow.
+- **The sky and ground stay in the picture** in Hi-Res when you point nearly straight up or down, where they used to go black.
+
+Flying is unchanged.
+
+## What Was New in v2.14
 
 - **Solid scenery in Hi-Res**: Acornsville and the suspension bridge have been rebuilt as 3D models, lit and shadowed, and the hills and trees are solid too in place of wire outlines.
 - **A smooth river and lake**: the water has curved banks and flows under the bridge.
@@ -101,7 +110,7 @@ Flying is unchanged.
 - **Two Display Modes (`F12`)**:
   - **BBC Mode 5**: the 160×256 split screen of the original — wireframe canopy view above, the decoded dashboard below — with CRT scanlines and **Classic / Green / Amber** phosphor (`O`).
   - **Hi-Res Cockpit**: a 1024×768 Spitfire Mk.II cockpit with a graduated atmospheric sky, green countryside, asphalt Runway 36 tarmac, a solid 3D Acornsville and suspension bridge, hills and trees, a smooth river and lake, a blind-flying Six-Pack with sky/earth Artificial Horizon, rotating compass rose, VSI, turn & slip, 3D throttle lever, control-position monitor, fuel/RPM bars, and a 25-mile tactical radar.
-- **Chase View (`C`, Hi-Res only)**: a picture in the corner of the canopy from a camera that flies behind the Spitfire. The aircraft is a full 3D model: its wheels go up and down, it sits on its tail when slow on the ground, and it casts a shadow. It is off until you ask for it, and the game remembers your choice. It came after v2.14, so that download does not have it. The flaps, rudder and other control surfaces don't move.
+- **Chase View (`C`, Hi-Res only)**: a picture in the corner of the canopy from a camera that flies behind the Spitfire. The aircraft is a full 3D model: its wheels go up and down, it sits on its tail when slow on the ground, and it casts a shadow. It is off until you ask for it, and the game remembers your choice. The flaps, rudder and other control surfaces don't move.
 - **The Flight Model**: six degrees of freedom, air density falling with height, stalls with a wing drop, undercarriage and flaps drag, high-g warning, brakes, and refuelling when parked on the runway.
 - **Skill Scoring**: under the suspension bridge (+250), down Acornsville High Street (+200), a runway landing after climbing above 512 ft (+150), or a landing in a field (+50).
 - **The Theme**: fire your guns while parked on the runway (engine off, brakes on) and eight aliens land, feed and grow, then fly at Acornsville. Shoot them all for a wave bonus; each new wave is faster.
@@ -161,7 +170,7 @@ It is built from `docs/guide/Aviator_UserGuide.md` by `python3 docs/guide/build_
 open ~/Developer/Builds/Aviator/Aviator.app
 ```
 
-Everything is built outside the repository, in `~/Developer/Builds/Aviator/` (set `AVIATOR_BUILD_DIR` to change it), so nothing is built inside iCloud Drive. `./package_release.sh 2.14` builds the release `.dmg` and `.zip` in `dist/` there. `AviatorApp --snapshot <dir>` renders the gallery screenshots above, and `AviatorApp --trace` prints the scripted flight used to check the Swift version against Rust.
+Everything is built outside the repository, in `~/Developer/Builds/Aviator/` (set `AVIATOR_BUILD_DIR` to change it), so nothing is built inside iCloud Drive. `./package_release.sh 2.15` builds the release `.dmg` and `.zip` in `dist/` there. `AviatorApp --snapshot <dir>` renders the gallery screenshots above, and `AviatorApp --trace` prints the scripted flight used to check the Swift version against Rust.
 
 The v1.0 Python and Rust source is kept at the [`v1.0`](../../tree/v1.0) tag.
 
